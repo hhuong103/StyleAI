@@ -35,6 +35,8 @@ class Capability(BaseModel):
 
 
 class VellCapabilities(BaseModel):
+    conversation_memory: Capability
+    voice_conversation: Capability
     model_selection: Capability
     recommendation: Capability
     virtual_try_on: Capability

@@ -1,0 +1,372 @@
+.fitting-room {
+  min-height: 100svh;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #232b2c;
+  background: radial-gradient(
+    ellipse at 50% 36%,
+    #fff 0,
+    #edf0f1 55%,
+    #d5dadc 100%
+  );
+  font-family: Arial, sans-serif;
+  padding: 28px 40px 70px;
+}
+.fitting-room button,
+.fitting-room a {
+  touch-action: manipulation;
+}
+.fitting-room button {
+  cursor: pointer;
+}
+.fitting-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  position: relative;
+  z-index: 3;
+  font-size: 12px;
+}
+.fitting-header button {
+  background: transparent;
+  border: 0;
+}
+.fitting-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+.fitting-wordmark {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-align: center;
+}
+.fitting-wordmark span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1px;
+  font-weight: 400;
+  margin-top: 8px;
+  color: #737c7f;
+}
+.fitting-display {
+  height: 57vh;
+  min-height: 340px;
+  position: relative;
+  margin-top: 40px;
+}
+.fitting-rail {
+  position: absolute;
+  top: 12px;
+  left: -50px;
+  right: -50px;
+  height: 9px;
+  border-radius: 8px;
+  background: linear-gradient(#8b9294, #1b2225 55%, #535e63);
+  box-shadow: 0 8px 10px #0002;
+}
+.fitting-edition {
+  position: absolute;
+  left: 0;
+  top: 45px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  writing-mode: vertical-rl;
+  color: #7b8488;
+}
+.fitting-garments {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  height: 100%;
+  gap: clamp(16px, 5vw, 90px);
+  padding-top: 29px;
+}
+.fitting-garment {
+  border: 0;
+  background: none;
+  position: relative;
+  width: 25%;
+  max-width: 380px;
+  height: 78%;
+  padding: 0;
+  transition:
+    height 0.5s,
+    opacity 0.5s,
+    transform 0.5s;
+  opacity: 0.65;
+}
+.fitting-garment.is-selected {
+  height: 100%;
+  opacity: 1;
+  transform: translateY(10px);
+}
+.fitting-garment:hover {
+  opacity: 1;
+}
+.fitting-garment img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(10px 15px 12px #25303d18);
+}
+.fitting-hook {
+  position: absolute;
+  left: calc(50% - 9px);
+  top: -22px;
+  width: 18px;
+  height: 36px;
+  border: 2px solid #909795;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  z-index: -1;
+}
+.fitting-details {
+  text-align: center;
+  margin: 30px auto 22px;
+}
+.fitting-details > span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #737d80;
+}
+.fitting-details h1 {
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 500;
+  letter-spacing: -1px;
+  margin: 8px 0;
+}
+.fitting-details p {
+  font-size: 12px;
+  color: #6f797c;
+}
+.fitting-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: #fffffff2;
+  border: 1px solid #fff;
+  border-radius: 50px;
+  padding: 9px 14px;
+  box-shadow: 0 12px 40px #27353d14;
+  width: max-content;
+  max-width: 100%;
+  margin: auto;
+}
+.fitting-dock button,
+.fitting-dock a {
+  border: 0;
+  background: none;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 30px;
+}
+.fitting-dock .fitting-primary {
+  background: #202a2b;
+  color: white;
+  padding: 14px 24px;
+  font-size: 13px;
+}
+.fitting-primary:disabled {
+  opacity: 0.6;
+}
+.fitting-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fitting-count span {
+  color: #9ca3a5;
+}
+.fitting-divider {
+  height: 25px;
+  width: 1px;
+  background: #e3e6e7;
+}
+.fitting-footnote {
+  position: absolute;
+  bottom: 22px;
+  left: 40px;
+  letter-spacing: 2px;
+  font-size: 9px;
+  color: #838c90;
+}
+.fitting-info {
+  position: absolute;
+  z-index: 8;
+  right: 30px;
+  top: 90px;
+  padding: 25px;
+  background: white;
+  border-radius: 18px;
+  width: min(360px, 85vw);
+  box-shadow: 0 15px 50px #0002;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.fitting-info button {
+  float: right;
+  background: none;
+  border: 0;
+}
+.fitting-camera {
+  height: 55vh;
+  min-height: 300px;
+  max-width: 850px;
+  margin: 30px auto 0;
+  position: relative;
+  background: #253032;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.fitting-camera video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scaleX(-1);
+}
+.fitting-overlay {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  touch-action: none;
+  cursor: grab;
+}
+.fitting-camera-label,
+.fitting-close {
+  position: absolute;
+  top: 16px;
+  background: #172223bf;
+  color: white;
+  border: 0;
+  border-radius: 30px;
+  padding: 10px 14px;
+  font-size: 11px;
+}
+.fitting-camera-label {
+  left: 14px;
+}
+.fitting-close {
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fitting-adjust {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  border-radius: 14px;
+  background: #fffe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px;
+  font-size: 12px;
+}
+.fitting-adjust label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fitting-adjust button {
+  background: none;
+  border: 0;
+}
+.fitting-adjust span {
+  color: #647174;
+}
+.fitting-error {
+  margin: 10px auto;
+  max-width: 600px;
+  text-align: center;
+  color: #9c3729;
+  font-size: 13px;
+}
+.fitting-room :focus-visible {
+  outline: 3px solid #427e99;
+  outline-offset: 5px;
+}
+@media (max-width: 650px) {
+  .fitting-room {
+    padding: 22px 16px 55px;
+  }
+  .fitting-wordmark {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  .fitting-wordmark span {
+    display: none;
+  }
+  .fitting-header {
+    gap: 10px;
+    font-size: 10px;
+  }
+  .fitting-header button {
+    max-width: 60px;
+  }
+  .fitting-display {
+    height: 48vh;
+    min-height: 280px;
+    margin-top: 35px;
+  }
+  .fitting-garments {
+    gap: 0;
+    align-items: flex-start;
+  }
+  .fitting-garment {
+    width: 29%;
+    height: 65%;
+  }
+  .fitting-garment.is-selected {
+    width: 42%;
+    height: 90%;
+  }
+  .fitting-details {
+    margin-top: 10px;
+  }
+  .fitting-dock {
+    gap: 3px;
+    padding: 7px;
+  }
+  .fitting-dock .fitting-primary {
+    padding: 12px 15px;
+  }
+  .fitting-count {
+    font-size: 10px;
+  }
+  .fitting-footnote {
+    left: 18px;
+  }
+  .fitting-adjust span {
+    display: none;
+  }
+  .fitting-camera-label {
+    max-width: 130px;
+  }
+  .fitting-camera {
+    height: 50vh;
+  }
+  .fitting-edition {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fitting-garment {
+    transition: none;
+  }
+}

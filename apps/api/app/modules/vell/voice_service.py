@@ -1,0 +1,168 @@
+import asyncio
+import json
+import threading
+import time
+import uuid
+from collections import deque
+
+from app.core.config import settings
+from app.core.errors import AppError
+from app.modules.vell.advisor import ADVISOR_VERSION, advisor_tools
+from app.modules.vell.openrouter_voice import CHAT_MODEL, SPEECH_VOICE, OpenRouterVoice
+from app.modules.vell.voice_provider import OpenAIRealtimeProvider, VoiceProvider
+
+_attempts: dict[str, deque] = {}
+_lock = threading.Lock()
+
+
+def uses_openrouter():
+    return bool(settings.openrouter_api_key)
+
+def uses_local():
+    return settings.vell_voice_provider == "local"
+
+
+def uses_turns():
+    return uses_local() or uses_openrouter()
+
+
+def get_turn_provider():
+    if uses_local():
+        from app.modules.vell.local_voice import LocalVoice
+        return LocalVoice()
+    return OpenRouterVoice()
+
+
+def uses_neural_speech():
+    return uses_openrouter() and (not uses_local() or settings.vell_local_tts_provider == "auto")
+
+
+def uses_cloud_chat():
+    return uses_openrouter() and (not uses_local() or settings.vell_local_chat_provider == "auto")
+
+
+async def chat(messages, memory):
+    # Intake is resolved from the actual user turn before provider-generated tools.
+    from app.modules.vell.local_voice import _consultation_arguments
+    if messages and messages[-1].get("role") == "user":
+        args = _consultation_arguments(str(messages[-1].get("content", "")), memory)
+        if args:
+            return {"role": "assistant", "content": "", "tool_calls": [{
+                "id": str(uuid.uuid4()), "type": "function",
+                "function": {"name": "consult_wardrobe", "arguments": json.dumps(args)},
+            }]}
+    provider = OpenRouterVoice() if uses_cloud_chat() else get_turn_provider()
+    try:
+        timeout = 75 if uses_local() and not uses_cloud_chat() else 28
+        response = await asyncio.wait_for(provider.chat(messages, memory), timeout=timeout)
+        # Provider tools are proposals, never evidence of what the user said.
+        # An unrecognized utterance used to let the LLM invent a category (often
+        # formal), which then persisted across all subsequent age/gender turns.
+        last_user = next((str(m.get("content", "")) for m in reversed(messages)
+                          if m.get("role") == "user"), "")
+        evidence = _consultation_arguments(last_user, memory)
+        saved = (memory or {}).get("fashion_preferences") or {}
+        for call in response.get("tool_calls") or []:
+            function = call.get("function") or {}
+            if function.get("name") in {"consult_wardrobe", "update_style_brief"}:
+                # Only replay user-derived facts or already persisted answers.
+                # Never accept invented age, gender or occasion from inference.
+                allowed = evidence if evidence is not None else {
+                    k: saved[k] for k in ("model_presentation", "age_group", "outfit_category", "height_cm", "weight_kg")
+                    if saved.get(k)
+                }
+                function["name"] = "consult_wardrobe"
+                function["arguments"] = json.dumps(allowed)
+        return response
+    except TimeoutError as exc:
+        raise AppError(
+            504, "VOICE_CHAT_TIMEOUT",
+            "Mira chưa trả lời kịp. Hãy gửi lại một yêu cầu ngắn hơn.",
+        ) from exc
+
+
+async def synthesize(text: str):
+    provider = get_turn_provider()
+    if uses_local() and uses_neural_speech():
+        try:
+            return await OpenRouterVoice().speech(text)
+        except AppError:
+            # Preserve local voice output when credentials, credits or connectivity fail.
+            pass
+    return await provider.speech(text)
+
+
+def public_config():
+    reasons = []
+    routed = uses_turns()
+    if not settings.vell_voice_enabled:
+        reasons.append("VOICE_DISABLED")
+    if not routed and not settings.openai_api_key:
+        reasons.append("PROVIDER_KEY_MISSING")
+    if not routed and (not settings.vell_voice_model or not settings.vell_voice_voice):
+        reasons.append("PROVIDER_CONFIG_MISSING")
+    return {
+        "implemented": True,
+        "advisor_version": ADVISOR_VERSION,
+        "advisor_tools": [tool["name"] for tool in advisor_tools()],
+        "configured": not reasons,
+        "provider": "local" if uses_local() else "openrouter" if routed else "openai",
+        "transport": "push_to_talk" if routed else "webrtc",
+        "transcription_provider": "local_faster_whisper" if routed else "openai",
+        "transcription_model": settings.vell_stt_model if routed else "gpt-4o-mini-transcribe",
+        "language": "en",
+        "chat_provider": "openrouter" if uses_cloud_chat() else "ollama" if uses_local() else "openai",
+        "model": CHAT_MODEL if uses_cloud_chat() else settings.vell_local_llm_model if uses_local() else settings.vell_voice_model,
+        "voice": SPEECH_VOICE if uses_neural_speech() else "en-us+f3" if uses_local() else settings.vell_voice_voice,
+        "turn_detection": "manual" if routed else "semantic_vad",
+        "interrupt_response": not routed,
+        "authentication_required": True,
+        "transcript_storage": "browser_memory",
+        "conversation_memory_storage": "postgresql",
+        "reasons": reasons,
+        "max_session_seconds": 600,
+    }
+
+
+def get_provider() -> VoiceProvider:
+    return OpenAIRealtimeProvider(settings)
+
+
+def check_config():
+    if not public_config()["configured"]:
+        raise AppError(
+            503,
+            "VOICE_NOT_CONFIGURED",
+            "Voice AI chưa được cấu hình. Cần bật VELL_VOICE_ENABLED và cấu hình OPENAI_API_KEY trên máy chủ.",
+        )
+
+
+def limit(user_id: str, per_minute=5, per_hour=20):
+    now = time.monotonic()
+    with _lock:
+        for key in list(_attempts):
+            while _attempts[key] and _attempts[key][0] < now - 3600:
+                _attempts[key].popleft()
+            if not _attempts[key]:
+                del _attempts[key]
+        if user_id not in _attempts and len(_attempts) >= 2048:
+            raise AppError(429, "VOICE_BUSY", "Dịch vụ thoại đang bận. Hãy thử lại sau.")
+        bucket = _attempts.setdefault(user_id, deque())
+        if len(bucket) >= per_hour or sum(t > now - 60 for t in bucket) >= per_minute:
+            raise AppError(
+                429, "VOICE_RATE_LIMITED", "Bạn đã mở quá nhiều phiên thoại. Hãy thử lại sau."
+            )
+        bucket.append(now)
+
+
+async def connect(user_id: str, offer: str, provider: VoiceProvider, memory=None):
+    check_config()
+    if uses_turns():
+        raise AppError(409, "VOICE_TRANSPORT_CHANGED", "Hãy tải lại VELL để dùng thoại OpenRouter.")
+    limit(user_id)
+    answer = (
+        await provider.connect(offer, memory=memory)
+        if memory is not None
+        else await provider.connect(offer)
+    )
+    return {"sdp": answer, "type": "answer"}

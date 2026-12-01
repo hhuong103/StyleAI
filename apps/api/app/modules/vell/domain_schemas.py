@@ -10,6 +10,7 @@ from app.core.schemas import Input
 class ModelInput(Input):
     name: str = Field(min_length=1, max_length=100)
     presentation: Literal["FEMALE", "MALE", "ANDROGYNOUS"]
+    display_age: int | None = Field(default=None, ge=18, le=100)
     asset_key: str = Field(min_length=1, max_length=200)
     license_note: str = Field(min_length=10, max_length=2000)
 
@@ -103,10 +104,21 @@ class PreferencesPatch(Input):
     budget_max_vnd: int | None = Field(default=None, gt=0, le=100_000_000)
 
 
+class IllustrativeLookOutput(Output):
+    id: str
+    label: str
+    image_url: str
+    categories: list[str]
+    garments: list[str]
+
+
 class ModelOutput(Output):
     model_id: UUID
     name: str
     presentation: Literal["FEMALE", "MALE", "ANDROGYNOUS"]
+    display_age: int | None
+    height_cm: int | None = Field(default=None, ge=100, le=250)
+    weight_kg: int | None = Field(default=None, ge=25, le=350)
     full_body_image_url: str
     portrait_url: str
     model_version: int
@@ -115,6 +127,7 @@ class ModelOutput(Output):
     supported_try_on_modes: list[str]
     customization: dict[str, bool]
     identity_quality_verification: str
+    wardrobe_looks: list[IllustrativeLookOutput] = Field(default_factory=list)
 
 
 class SessionOutput(Output):

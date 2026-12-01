@@ -40,6 +40,23 @@ from app.modules.vell.segmentation import SegmentationOutput, segment_once, vali
 from app.modules.vell.worker import run_once
 
 
+def test_model_measurements_survive_list_and_detail_serialization(studio):
+    from app.modules.vell.domain_models import ModelPreset
+    client, factory, _, _, models, _ = studio
+    model_id = models[0]["model_id"]
+    with factory() as db:
+        row = db.get(ModelPreset, model_id)
+        row.height_cm = 170
+        row.weight_kg = 52
+        db.commit()
+    detail = client.get(f"/api/v1/vell/models/{model_id}").json()["data"]
+    listing = client.get("/api/v1/vell/models").json()["data"]
+    entry = next(item for item in listing if item["model_id"] == model_id)
+    for result in (detail, entry):
+        assert result["height_cm"] == 170
+        assert result["weight_kg"] == 52
+
+
 @pytest.fixture
 def studio(tmp_path, monkeypatch):
     test_settings = replace(settings, media_root=tmp_path, gemini_api_key="test-only-no-network")
@@ -142,6 +159,7 @@ def studio(tmp_path, monkeypatch):
                 json={
                     "name": f"Test {presentation}",
                     "presentation": presentation,
+                        "display_age": 25 if presentation == "FEMALE" else 35,
                     "asset_key": f"uploads/test-{index}.png",
                     "license_note": "Test-only generated fixture; no real person.",
                 },

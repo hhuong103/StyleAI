@@ -21,8 +21,10 @@ from app.modules.vell.domain_models import (
     JobBinding,
     ModelPreset,
     ProductVerification,
+    StudioSession,
     VellAudit,
 )
+from app.modules.vell.roster_looks import roster_looks
 
 
 def fingerprint(value):
@@ -60,6 +62,9 @@ def model_data(row):
         "model_id": row.id,
         "name": row.name,
         "presentation": row.presentation,
+        "display_age": row.display_age,
+        "height_cm": row.height_cm,
+        "weight_kg": row.weight_kg,
         "full_body_image_url": f"/media/{row.asset_key}",
         "portrait_url": f"/media/{row.asset_key}",
         "model_version": 1,
@@ -68,6 +73,7 @@ def model_data(row):
         "supported_try_on_modes": ["MULTI_GARMENT"],
         "customization": {"face": False, "hair": False, "body_shape": False, "tattoos": False},
         "identity_quality_verification": "MANUAL_REVIEW_REQUIRED",
+        "wardrobe_looks": roster_looks(row),
     }
 
 
@@ -315,3 +321,47 @@ def bound_job(db, result_id, user_id):
     if job.status != "SUCCEEDED":
         raise AppError(409, "TRY_ON_NOT_READY", "Ảnh mặc thử chưa hoàn tất.")
     return job, binding
+
+
+def recommend_outfits(db, user, body):
+    from app.core.schemas import PlanInput
+    from app.core.schemas import RecommendationInput as RankInput
+    from app.modules.recommendations.service import generate
+    from app.modules.stylist.service import make_plan
+    from app.modules.vell.domain_schemas import ComposeInput
+
+    session = owned(db, StudioSession, body.session_id, user.id)
+    preset = model(db, session.model_id)
+    context = body.model_dump(exclude={"session_id"})
+    context["gender"] = {"FEMALE": "FEMALE", "MALE": "MALE", "ANDROGYNOUS": "UNISEX"}[
+        preset.presentation
+    ]
+    plan = make_plan(db, user, PlanInput(context=context))
+    ranked = generate(db, user, RankInput(plan_id=plan["plan_id"], top_k=8))
+    compositions = []
+    for look in ranked["looks"]:
+        items = [
+            {
+                "product_id": item["product_id"],
+                "variant_id": item["variant_id"],
+                "slot": {
+                    "TOP": "INNER_TOP",
+                    "BOTTOM": "BOTTOM",
+                    "OUTERWEAR": "OUTERWEAR",
+                    "SHOES": "SHOES",
+                }[item["role"]],
+            }
+            for item in look["items"]
+        ]
+        try:
+            composed = compose(db, user.id, ComposeInput(name=look["name"], garments=items))
+            compositions.append(outfit_data(db, composed))
+        except AppError as exc:
+            if exc.code not in {"PRODUCT_URL_UNVERIFIED", "PRODUCT_UNAVAILABLE", "INVALID_IMAGE"}:
+                raise
+    return {
+        "outfits": compositions,
+        "context": context,
+        "diagnostics": ranked["diagnostics"],
+        "verification_required": not bool(compositions),
+    }

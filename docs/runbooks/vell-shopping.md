@@ -39,3 +39,9 @@ The existing overlay, HTTPS validation, focus/hover tooltip, safe new-tab naviga
 Tests now check labels and outbound navigation for every added outfit on desktop/mobile, and retain URL validation and the original studio behavior checks. New model references are mapped only after selecting a fixed outfit. Source artwork remains unchanged.
 
 On small screens, the avatar height reserves space for the profile panel so it cannot cover the shirt shopping markers at default zoom. Native SVG link navigation is retained.
+
+## Footwear coverage — 2026-11-19
+
+Added `src/lib/vell-footwear.ts`: one SIMILAR footwear target per fixed outfit (50 targets across 8 models), with two separate polygons for both feet. Mapping distinguishes men's sneakers/dress shoes/slippers and women's sneakers/boots/flats/pumps/sandals/slippers by outfit. Han and atlas-based outfits use different coordinate systems. All destinations are official H&M product-detail pages researched on the stated date; ongoing stock is not asserted. Existing generated results still require their own reviewed segmentation.
+
+Wardrobe desktop/mobile tests now activate the footwear link for every model/category, assert its tooltip and outbound destination, and validate two foot polygons for every illustrative outfit. No database migration or backend change.

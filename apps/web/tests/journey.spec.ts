@@ -499,16 +499,11 @@ test("Circular runway previews garments and opens their separate details", async
   ).toHaveAttribute("aria-pressed", "true");
   const destination = new URL(
     (await page
-      .getByRole("link", { name: "View product on Shopee" })
+      .getByRole("link", { name: "View product at H&M" })
       .getAttribute("href"))!,
   );
-  expect(destination.hostname).toBe("shopee.vn");
-  expect(decodeURIComponent(destination.pathname)).toMatch(
-    /-i\.366027874\.43517419917$/u,
-  );
-  expect(destination.pathname).not.toContain("/product/");
-  expect(destination.pathname).not.toContain("/search");
-  expect(destination.searchParams.has("keyword")).toBe(false);
+  expect(destination.hostname).toBe("www2.hm.com");
+  expect(destination.pathname).toBe("/en_us/productpage.1369660001.html");
   for (const pose of ["Walking pose", "Back view", "Front view"]) {
     await page.getByRole("button", { name: pose, exact: true }).click();
     await expect(

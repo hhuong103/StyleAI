@@ -16,10 +16,11 @@ import { useI18n } from "@/components/locale-provider";
 import { TransitionLink } from "@/components/route-transition";
 import {
   runwayProductUrl,
-  shopeeUrl,
   type FeaturedLook,
   type LookProduct,
 } from "@/lib/runway";
+
+import { retailerFor } from "@/lib/runway-retailers";
 
 export function RunwayProductDetail({
   look,
@@ -28,7 +29,8 @@ export function RunwayProductDetail({
   look: FeaturedLook;
   product: LookProduct;
 }) {
-  const { tr } = useI18n();
+  const { tr, locale } = useI18n();
+  const retailer = retailerFor(product);
   const [view, setView] = useState(0);
   const [size, setSize] = useState<string | null>(null);
   const zoom = useRef<HTMLDialogElement>(null);
@@ -170,20 +172,24 @@ export function RunwayProductDetail({
             )}
           </p>
 
-          <a
-            className="runway-shopee"
-            href={shopeeUrl(product)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ShoppingBag size={19} />
-            {tr("View product on Shopee")}
-            <ArrowUpRight size={19} />
-          </a>
+          {retailer && (
+            <a
+              className="runway-shopee"
+              href={retailer?.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ShoppingBag size={19} />
+              {locale === "vi"
+                ? `Xem sản phẩm tại ${retailer.brand}`
+                : `View product at ${retailer.brand}`}
+              <ArrowUpRight size={19} />
+            </a>
+          )}
           <p className="runway-seller-note">
-            {tr(
-              "This opens the product-level Shopee listing matched to the garment shown. Confirm the selected colour, measurements and availability with the seller.",
-            )}
+            {locale === "vi"
+              ? "Sản phẩm tương tự trên website chính thức của thương hiệu. Kiểm tra kiểu dáng, màu, size, tồn kho và khu vực giao hàng tại hãng."
+              : "Similar product on the brand’s official website. Check design, colour, size, stock and delivery region with the brand."}
           </p>
           <details className="runway-product-details" open>
             <summary>{tr("The styling notes")}</summary>

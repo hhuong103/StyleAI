@@ -1,0 +1,559 @@
+.vell-assistant {
+  --mira-figure-width: clamp(126px, 13vw, 220px);
+  --mira-panel-width: clamp(200px, 18vw, 306px);
+  --mira-bottom: clamp(112px, 14svh, 140px);
+  --mira-chat-clearance: calc(100svh - var(--mira-bottom) - 231px);
+  position: absolute;
+  z-index: 7;
+  left: clamp(10px, 1.5vw, 28px);
+  bottom: var(--mira-bottom);
+  display: grid;
+  grid-template-columns: var(--mira-figure-width) var(--mira-panel-width);
+  align-items: end;
+  gap: 8px;
+  pointer-events: none;
+  color: white;
+}
+.vell-assistant-figure {
+  grid-column: 1;
+  grid-row: 1;
+  height: min(56svh, 520px, calc(100svh - 350px));
+  min-height: 150px;
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+}
+.vell-assistant-figure::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 30% -3px;
+  height: 19px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    #241c16a6 0%,
+    #30231b38 46%,
+    transparent 73%
+  );
+  filter: blur(2px);
+}
+.vell-assistant-stage-speech {
+  border-radius: 12px;
+  background: #fff8ef;
+  color: #342a22;
+}
+.vell-assistant-stage-speech p {
+  max-height: min(130px, 19svh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.vell-assistant-stage-speech p:focus-visible {
+  outline: 2px solid #a2744b;
+  outline-offset: 2px;
+}
+.vell-assistant-name {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 7px 11px;
+  border: 1px solid #ead7b45c;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #3b322ae8, #201c19f2);
+  box-shadow: 0 5px 15px #1d140f40;
+  text-align: left;
+  text-decoration: none;
+  backdrop-filter: blur(18px);
+  color: white;
+  cursor: pointer;
+}
+.vell-assistant-name > svg {
+  color: #e6cba9;
+  flex-shrink: 0;
+}
+.vell-assistant-name[aria-expanded="true"] {
+  border-color: #e6cba9a6;
+}
+.vell-assistant-name:hover {
+  border-color: #f1d6b4;
+}
+.vell-assistant-name strong {
+  font-size: 13px;
+  letter-spacing: 0.09em;
+  display: block;
+}
+.vell-assistant-name small {
+  font-size: 10px;
+  display: block;
+  color: #dfd2c3;
+}
+.vell-assistant-indicator {
+  width: 6px;
+  height: 6px;
+  background: #c3eadb;
+  border-radius: 50%;
+}
+.vell-assistant-orbit {
+  position: absolute;
+  bottom: -3px;
+  left: 24%;
+  width: 52%;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #e6cba977;
+  opacity: 0;
+}
+.vell-assistant[data-state="listening"] .vell-assistant-orbit {
+  opacity: 1;
+  animation: mira-listen 1.6s ease-out infinite;
+}
+.vell-assistant[data-state="processing"] .vell-assistant-orbit {
+  opacity: 1;
+  border-style: dashed;
+  animation: mira-process 3s linear infinite;
+}
+.mira-turn-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  flex: 0 0 44px;
+  width: 100%;
+}
+.mira-turn-action,
+.mira-end {
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  border: 1px solid #e8ca9d70;
+  border-radius: 12px;
+  background: #32261fee;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mira-turn-action {
+  background: #ecd3b3;
+  color: #291e17;
+  font-weight: 700;
+}
+.vell-assistant .mira-turn-action {
+  color: #291e17;
+}
+.mira-turn-action:hover,
+.mira-end:hover {
+  border-color: #fff1df;
+}
+.mira-notice,
+.mira-tool-result {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #fff8ef0c;
+  color: #f4e6db;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.mira-notice[role="alert"] {
+  border: 1px solid #e29b7977;
+  color: #ffdbca;
+}
+.mira-voice-options {
+  color: #f2dfca;
+  font-size: 12px;
+}
+.mira-voice-options summary {
+  cursor: pointer;
+  padding: 8px 0 2px;
+}
+.mira-voice-options > div {
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #e8ca9d40;
+  border-radius: 10px;
+  background: #2d251f;
+}
+.mira-voice-options button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 7px;
+  cursor: pointer;
+}
+.mira-voice-options button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+@keyframes mira-listen {
+  50% {
+    opacity: 0.45;
+    transform: scale(1.15);
+  }
+}
+@keyframes mira-process {
+  to {
+    transform: rotateY(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vell-assistant *,
+  .vell-assistant[data-state] .vell-assistant-orbit,
+  .vell-assistant[data-state] .vell-assistant-indicator {
+    animation: none;
+  }
+}
+.assistant-command-receipt {
+  color: #dce8ee;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.assistant-image-consent {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 10px 0;
+  color: #dce8ee;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.assistant-image-consent input {
+  flex: none;
+  margin-top: 3px;
+  accent-color: #bddfd9;
+}
+.assistant-product-link {
+  display: block;
+  color: #243543;
+  background: #d6e5e7;
+  padding: 10px;
+  border-radius: 10px;
+  margin: 8px 0;
+  font-size: 12px;
+  text-decoration: none;
+}
+.assistant-brief {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #e0e9ef;
+}
+.assistant-brief > div {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 6px;
+  margin: 4px 0;
+}
+.assistant-brief dt {
+  color: #b4c7d3;
+  text-transform: capitalize;
+}
+.assistant-brief dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.vell-assistant[data-state="thinking"] .vell-assistant-orbit,
+.vell-assistant[data-state="working"] .vell-assistant-orbit,
+.vell-assistant[data-state="connecting"] .vell-assistant-orbit {
+  opacity: 1;
+  border-style: dashed;
+  animation: mira-process 3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vell-assistant[data-state] .vell-assistant-orbit {
+    animation: none;
+  }
+}
+
+/* ─── State indicator dot colours ─────────────────────────────────────────── */
+
+/* IDLE: mint green (already the default; re-declare for explicitness) */
+.vell-assistant[data-state="idle"] .vell-assistant-indicator {
+  background: #c3eadb;
+}
+/* LISTENING: soft blue */
+.vell-assistant[data-state="listening"] .vell-assistant-indicator {
+  background: #89d4f5;
+}
+/* SPEAKING: warm gold */
+.vell-assistant[data-state="speaking"] .vell-assistant-indicator {
+  background: #f5c842;
+}
+/* THINKING / WORKING: soft lavender */
+.vell-assistant[data-state="thinking"] .vell-assistant-indicator,
+.vell-assistant[data-state="working"] .vell-assistant-indicator {
+  background: #d4a5f5;
+}
+/* CONNECTING / ERROR: keep existing palette, no dot re-colour needed */
+
+/* ─── Entrance animation ───────────────────────────────────────────────────── */
+
+@keyframes mira-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.vell-assistant-enter {
+  animation: mira-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Respect reduced-motion for new animations */
+@media (prefers-reduced-motion: reduce) {
+  .vell-assistant-enter {
+    animation: none;
+  }
+}
+
+.mira-video-stage {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 80cqh;
+  aspect-ratio: 4 / 5;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.mira-video-stage > :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mira-video-stage > video {
+  opacity: 0;
+}
+
+.mira-video-stage > video[data-visible="true"] {
+  opacity: 1;
+}
+
+.mira-video-stage:has(video[data-visible="true"]) > img {
+  visibility: hidden;
+}
+
+.mira-launcher {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  justify-self: center;
+  z-index: 1;
+  transform: translateY(65%);
+}
+
+.mira-conversation {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-height: min(190px, 36svh, var(--mira-chat-clearance));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 12px;
+  border: 1px solid #eddbc450;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #352d27fa, #221d19fa);
+  box-shadow: 0 8px 26px #19120f4d;
+  color: #fff8ef;
+  pointer-events: auto;
+}
+
+.vell-assistant[data-chat-expanded="true"] .mira-conversation {
+  gap: 10px;
+  max-height: min(520px, 62svh, var(--mira-chat-clearance));
+}
+
+.vell-assistant[data-chat-expanded="false"] .vell-assistant-stage-speech p {
+  max-height: min(66px, 16svh);
+}
+
+.vell-assistant[data-chat-expanded="false"] .mira-conversation {
+  max-height: none;
+  gap: 6px;
+}
+
+.vell-assistant[data-chat-expanded="false"] .mira-conversation-header {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.vell-assistant[data-chat-expanded="false"]
+  .mira-conversation
+  > :is(.vell-assistant-stage-speech, .mira-voice-options, .mira-tool-result) {
+  display: none;
+}
+
+.vell-assistant[data-chat-expanded="true"] .vell-assistant-stage-speech p {
+  max-height: min(260px, 30svh);
+}
+
+.mira-conversation-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #eddbc426;
+  background: #332b25;
+  font-size: 14px;
+}
+
+.mira-resize {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #eddbc450;
+  border-radius: 8px;
+  background: #fff8ef0c;
+  cursor: pointer;
+}
+
+.mira-resize:hover {
+  background: #fff8ef24;
+}
+
+.mira-conversation-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #eacda21c;
+  color: #efd0a5;
+}
+
+.mira-conversation-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  color: #e7d9ca;
+  font-size: 11px;
+}
+
+.mira-conversation-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e9c596;
+}
+
+.vell-assistant[data-state="listening"] .mira-conversation-status i {
+  background: #9ed6bb;
+}
+
+.vell-assistant[data-state="error"] .mira-conversation-status i {
+  background: #f4a587;
+}
+
+.mira-conversation .assistant-command-receipt {
+  margin: 0;
+  color: #e7d9ca;
+  font-size: 12px;
+}
+
+.mira-conversation .mira-turn-controls {
+  order: 1;
+  height: auto;
+  flex: none;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.mira-conversation .mira-turn-action {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+
+.mira-conversation .mira-end {
+  width: 40px;
+  flex: none;
+}
+
+.mira-conversation .mira-voice-options {
+  order: 2;
+  border-top: 1px solid #eddbc426;
+}
+
+.vell-assistant :is(button, summary, a):focus-visible {
+  outline: 2px solid #efd0a5;
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .vell-assistant {
+    --mira-figure-width: clamp(96px, 29vw, 170px);
+    --mira-panel-width: min(
+      260px,
+      calc(100vw - var(--mira-figure-width) - 30px)
+    );
+    --mira-bottom: 102px;
+    --mira-chat-clearance: calc(100svh - var(--mira-bottom) - 66px - 188px);
+  }
+
+  .vell-assistant-figure {
+    height: min(39svh, 315px);
+  }
+
+  .mira-conversation {
+    max-height: min(180px, 36svh, var(--mira-chat-clearance));
+    margin-bottom: 66px;
+    gap: 6px;
+    padding: 9px;
+  }
+
+  .vell-assistant[data-chat-expanded="true"] .mira-conversation {
+    max-height: min(420px, 58svh, var(--mira-chat-clearance));
+  }
+
+  .vell-assistant-stage-speech p {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mira-video-stage {
+    transform: none !important;
+  }
+
+  .mira-video-stage > video {
+    display: none;
+  }
+
+  .mira-video-stage > img {
+    visibility: visible !important;
+  }
+}

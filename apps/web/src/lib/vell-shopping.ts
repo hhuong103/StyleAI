@@ -1,3 +1,4 @@
+import { footwearFor } from "./vell-footwear";
 import { wardrobeShopping } from "./vell-wardrobe-shopping";
 
 export type ShoppingTarget = {
@@ -340,6 +341,11 @@ export const illustrativeShopping: Record<string, ShoppingTarget[]> = {
     region("street-inner", "tee", inner, [50, 30]),
   ],
 };
+
+// Every fixed illustrative look owns a paired-shoe link; never reused on AI results.
+for (const [id, targets] of Object.entries(illustrativeShopping)) {
+  targets.push(footwearFor(id));
+}
 
 export function safeShoppingUrl(value: string): boolean {
   try {

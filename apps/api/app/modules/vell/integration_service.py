@@ -37,6 +37,8 @@ def public_config():
 
 
 def capabilities(db):
+    from app.modules.vell.voice_service import public_config as voice_config
+
     health(db)
     try:
         has_product, has_rules = VellIntegrationRepository(db).catalog_facts()
@@ -66,6 +68,22 @@ def capabilities(db):
     # A nonempty key is not proof that the provider or queue worker is operational.
     ai_reasons.extend(["PROVIDER_NOT_VERIFIED", "WORKER_HEALTH_NOT_VERIFIED"])
     return VellCapabilities(
+        conversation_memory=Capability(
+            implemented=True,
+            configured=True,
+            available=True,
+            reasons=[],
+            modes=["postgresql_structured_memory", "versioned_context_actions"],
+            authentication_required=True,
+        ),
+        voice_conversation=Capability(
+            implemented=True,
+            configured=voice_config()["configured"],
+            available=False,
+            reasons=voice_config()["reasons"] + ["LIVE_VOICE_ACCEPTANCE_REQUIRED"],
+            modes=["webrtc_realtime"],
+            authentication_required=True,
+        ),
         model_selection=Capability(
             implemented=True,
             configured=model_count > 1,

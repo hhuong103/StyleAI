@@ -1,0 +1,142 @@
+{
+  "female-25": [
+    {"id":"roster-female-25-street","label":"Cherry denim","image_url":"/images/vell-outfits/asian-roster/female-25-street.png","categories":["street"],"garments":["cherry bomber jacket","white ribbed tee","dark wide-leg jeans","cream sneakers","black crossbody bag"]},
+    {"id":"roster-female-25-formal","label":"Ink and pearl","image_url":"/images/vell-outfits/asian-roster/female-25-formal.png","categories":["formal"],"garments":["ink-blue blazer","pearl silk blouse","ink-blue tapered trousers","black loafers","structured pearl handbag"]},
+    {"id":"roster-female-25-athletic","label":"Teal track jacket · Athletic","image_url":"/images/vell-outfits/asian-roster/female-25-athletic.png","categories":["athletic"],"garments":["teal track jacket","performance top","training joggers","running shoes","sports cap"]},
+    {"id":"roster-female-25-sleep","label":"Rust soft-knit lounge top · Sleep","image_url":"/images/vell-outfits/asian-roster/female-25-sleep.png","categories":["sleep"],"garments":["rust soft-knit lounge top","drawstring lounge trousers","open cardigan","plush slippers"]},
+    {"id":"roster-female-25-party","label":"Lavender velvet jacket · Party","image_url":"/images/vell-outfits/asian-roster/female-25-party.png","categories":["party"],"garments":["lavender velvet jacket","satin top","tapered trousers","patent loafers","metallic clutch"]}
+  ],
+  "female-26": [
+    {"id":"roster-female-26-athletic","label":"Lilac track","image_url":"/images/vell-outfits/asian-roster/female-26-athletic.png","categories":["athletic"],"garments":["lilac track jacket","white performance tee","plum training leggings","lavender running shoes","white cap"]},
+    {"id":"roster-female-26-party","label":"Rose shimmer","image_url":"/images/vell-outfits/asian-roster/female-26-party.png","categories":["party"],"garments":["dusty rose satin dress","ivory shawl","rose-gold earrings","silver heeled sandals","small silver clutch"]},
+    {"id":"roster-female-26-sleep","label":"Plum soft-knit lounge top · Sleep","image_url":"/images/vell-outfits/asian-roster/female-26-sleep.png","categories":["sleep"],"garments":["plum soft-knit lounge top","drawstring lounge trousers","open cardigan","plush slippers"]},
+    {"id":"roster-female-26-formal","label":"Burgundy tailored blazer · Formal","image_url":"/images/vell-outfits/asian-roster/female-26-formal.png","categories":["formal"],"garments":["burgundy tailored blazer","dress shirt","pleated tailored trousers","leather loafers","structured bag"]},
+    {"id":"roster-female-26-street","label":"Espresso denim jacket · Street","image_url":"/images/vell-outfits/asian-roster/female-26-street.png","categories":["street"],"garments":["espresso denim jacket","hoodie","wide-leg jeans","retro sneakers","canvas messenger bag"]}
+  ],
+  "female-27": [
+    {"id":"roster-female-27-party","label":"Emerald evening","image_url":"/images/vell-outfits/asian-roster/female-27-party.png","categories":["party"],"garments":["emerald satin midi dress","black cropped jacket","gold earrings","black ankle-strap heels","gold clutch"]},
+    {"id":"roster-female-27-street","label":"Citrus utility","image_url":"/images/vell-outfits/asian-roster/female-27-street.png","categories":["street"],"garments":["mustard cropped jacket","black mock-neck tee","washed straight jeans","white platform sneakers","green shoulder bag"]},
+    {"id":"roster-female-27-athletic","label":"Cobalt track jacket · Athletic","image_url":"/images/vell-outfits/asian-roster/female-27-athletic.png","categories":["athletic"],"garments":["cobalt track jacket","performance top","training joggers","running shoes","sports cap"]},
+    {"id":"roster-female-27-sleep","label":"Slate soft-knit lounge top · Sleep","image_url":"/images/vell-outfits/asian-roster/female-27-sleep.png","categories":["sleep"],"garments":["slate soft-knit lounge top","drawstring lounge trousers","open cardigan","plush slippers"]},
+    {"id":"roster-female-27-formal","label":"Sapphire tailored blazer · Formal","image_url":"/images/vell-outfits/asian-roster/female-27-formal.png","categories":["formal"],"garments":["sapphire tailored blazer","dress shirt","pleated tailored trousers","leather loafers","structured bag"]}
+  ],
+  "female-28": [
+    {"id":"roster-female-28-formal","label":"Burgundy tailoring","image_url":"/images/vell-outfits/asian-roster/female-28-formal.png","categories":["formal"],"garments":["burgundy double-breasted blazer","ivory blouse","burgundy tailored trousers","black pointed pumps","taupe satchel"]},
+    {"id":"roster-female-28-sleep","label":"Lavender piping","image_url":"/images/vell-outfits/asian-roster/female-28-sleep.png","categories":["sleep"],"garments":["lavender pajama top","matching lavender trousers","grey long cardigan","plush grey slippers"]},
+    {"id":"roster-female-28-athletic","label":"Ochre windbreaker · Athletic","image_url":"/images/vell-outfits/asian-roster/female-28-athletic.png","categories":["athletic"],"garments":["ochre windbreaker","training polo","track trousers","trail sneakers","sports watch"]},
+    {"id":"roster-female-28-party","label":"Navy velvet jacket · Party","image_url":"/images/vell-outfits/asian-roster/female-28-party.png","categories":["party"],"garments":["navy velvet jacket","satin top","tapered trousers","patent loafers","metallic clutch"]},
+    {"id":"roster-female-28-street","label":"Sand denim jacket · Street","image_url":"/images/vell-outfits/asian-roster/female-28-street.png","categories":["street"],"garments":["sand denim jacket","hoodie","wide-leg jeans","retro sneakers","canvas messenger bag"]}
+  ],
+  "female-30": [
+    {"id":"roster-female-30-sleep","label":"Cloud lounge","image_url":"/images/vell-outfits/asian-roster/female-30-sleep.png","categories":["sleep"],"garments":["powder-blue pajama shirt","matching piped pajama trousers","ivory cardigan","cream slippers"]},
+    {"id":"roster-female-30-formal","label":"Ivory atelier","image_url":"/images/vell-outfits/asian-roster/female-30-formal.png","categories":["formal"],"garments":["ivory longline jacket","chocolate mock-neck blouse","chocolate tailored skirt","tan slingbacks","ivory shoulder bag"]},
+    {"id":"roster-female-30-athletic","label":"Forest green track jacket · Athletic","image_url":"/images/vell-outfits/asian-roster/female-30-athletic.png","categories":["athletic"],"garments":["forest green track jacket","performance top","training joggers","running shoes","sports cap"]},
+    {"id":"roster-female-30-party","label":"Olive satin evening jacket · Party","image_url":"/images/vell-outfits/asian-roster/female-30-party.png","categories":["party"],"garments":["olive satin evening jacket","silk shirt","wide-leg trousers","dress shoes","metallic bracelet"]},
+    {"id":"roster-female-30-street","label":"Brick cropped utility jacket · Street","image_url":"/images/vell-outfits/asian-roster/female-30-street.png","categories":["street"],"garments":["brick cropped utility jacket","striped tee","cargo trousers","high-top sneakers","crossbody bag"]}
+  ],
+  "female-32": [
+    {"id":"roster-female-32-party","label":"Copper after dark","image_url":"/images/vell-outfits/asian-roster/female-32-party.png","categories":["party"],"garments":["copper pleated midi skirt","black velvet top","black heeled boots","copper hoop earrings","black shoulder bag"]},
+    {"id":"roster-female-32-athletic","label":"Berry sprint","image_url":"/images/vell-outfits/asian-roster/female-32-athletic.png","categories":["athletic"],"garments":["berry running jacket","cream performance top","black training leggings","berry running shoes","white running cap"]},
+    {"id":"roster-female-32-sleep","label":"Rust soft-knit lounge top · Sleep","image_url":"/images/vell-outfits/asian-roster/female-32-sleep.png","categories":["sleep"],"garments":["rust soft-knit lounge top","drawstring lounge trousers","open cardigan","plush slippers"]},
+    {"id":"roster-female-32-formal","label":"Lavender tailored blazer · Formal","image_url":"/images/vell-outfits/asian-roster/female-32-formal.png","categories":["formal"],"garments":["lavender tailored blazer","dress shirt","pleated tailored trousers","leather loafers","structured bag"]},
+    {"id":"roster-female-32-street","label":"Petrol denim jacket · Street","image_url":"/images/vell-outfits/asian-roster/female-32-street.png","categories":["street"],"garments":["petrol denim jacket","hoodie","wide-leg jeans","retro sneakers","canvas messenger bag"]}
+  ],
+  "female-35": [
+    {"id":"roster-female-35-street","label":"Indigo city","image_url":"/images/vell-outfits/asian-roster/female-35-street.png","categories":["street"],"garments":["indigo denim jacket","striped Breton top","khaki cargo midi skirt","white high-top sneakers","red crossbody bag"]},
+    {"id":"roster-female-35-party","label":"Sapphire satin","image_url":"/images/vell-outfits/asian-roster/female-35-party.png","categories":["party"],"garments":["sapphire satin midi dress","black cropped bolero","silver earrings","black evening heels","silver clutch"]},
+    {"id":"roster-female-35-athletic","label":"Burgundy track jacket · Athletic","image_url":"/images/vell-outfits/asian-roster/female-35-athletic.png","categories":["athletic"],"garments":["burgundy track jacket","performance top","training joggers","running shoes","sports cap"]},
+    {"id":"roster-female-35-sleep","label":"Espresso soft-knit lounge top · Sleep","image_url":"/images/vell-outfits/asian-roster/female-35-sleep.png","categories":["sleep"],"garments":["espresso soft-knit lounge top","drawstring lounge trousers","open cardigan","plush slippers"]},
+    {"id":"roster-female-35-formal","label":"Silver grey tailored blazer · Formal","image_url":"/images/vell-outfits/asian-roster/female-35-formal.png","categories":["formal"],"garments":["silver grey tailored blazer","dress shirt","pleated tailored trousers","leather loafers","structured bag"]}
+  ],
+  "female-38": [
+    {"id":"roster-female-38-athletic","label":"Forest court","image_url":"/images/vell-outfits/asian-roster/female-38-athletic.png","categories":["athletic"],"garments":["forest-green windbreaker","white sport polo","navy pleated sport skort","white court sneakers","green visor"]},
+    {"id":"roster-female-38-formal","label":"Olive gallery","image_url":"/images/vell-outfits/asian-roster/female-38-formal.png","categories":["formal"],"garments":["olive tailored blazer","white silk blouse","olive wide-leg trousers","dark brown flats","tan briefcase"]},
+    {"id":"roster-female-38-sleep","label":"Slate soft-knit lounge top · Sleep","image_url":"/images/vell-outfits/asian-roster/female-38-sleep.png","categories":["sleep"],"garments":["slate soft-knit lounge top","drawstring lounge trousers","open cardigan","plush slippers"]},
+    {"id":"roster-female-38-party","label":"Sapphire velvet jacket · Party","image_url":"/images/vell-outfits/asian-roster/female-38-party.png","categories":["party"],"garments":["sapphire velvet jacket","satin top","tapered trousers","patent loafers","metallic clutch"]},
+    {"id":"roster-female-38-street","label":"Aubergine denim jacket · Street","image_url":"/images/vell-outfits/asian-roster/female-38-street.png","categories":["street"],"garments":["aubergine denim jacket","hoodie","wide-leg jeans","retro sneakers","canvas messenger bag"]}
+  ],
+  "female-42": [
+    {"id":"roster-female-42-formal","label":"Slate office","image_url":"/images/vell-outfits/asian-roster/female-42-formal.png","categories":["formal"],"garments":["slate belted jacket","cream silk blouse","slate pencil skirt","burgundy pumps","structured black handbag"]},
+    {"id":"roster-female-42-street","label":"Crimson commute","image_url":"/images/vell-outfits/asian-roster/female-42-street.png","categories":["street"],"garments":["red corduroy jacket","white fitted tee","dark straight denim","black high-top sneakers","navy messenger bag"]},
+    {"id":"roster-female-42-athletic","label":"Navy track jacket · Athletic","image_url":"/images/vell-outfits/asian-roster/female-42-athletic.png","categories":["athletic"],"garments":["navy track jacket","performance top","training joggers","running shoes","sports cap"]},
+    {"id":"roster-female-42-sleep","label":"Sand soft-knit lounge top · Sleep","image_url":"/images/vell-outfits/asian-roster/female-42-sleep.png","categories":["sleep"],"garments":["sand soft-knit lounge top","drawstring lounge trousers","open cardigan","plush slippers"]},
+    {"id":"roster-female-42-party","label":"Charcoal velvet jacket · Party","image_url":"/images/vell-outfits/asian-roster/female-42-party.png","categories":["party"],"garments":["charcoal velvet jacket","satin top","tapered trousers","patent loafers","metallic clutch"]}
+  ],
+  "female-43": [
+    {"id":"roster-female-43-party","label":"Midnight orchid","image_url":"/images/vell-outfits/asian-roster/female-43-party.png","categories":["party"],"garments":["orchid wrap midi dress","black shawl","silver earrings","black slingback heels","silver clutch"]},
+    {"id":"roster-female-43-sleep","label":"Ivory lounge","image_url":"/images/vell-outfits/asian-roster/female-43-sleep.png","categories":["sleep"],"garments":["ivory soft-knit pajama shirt","matching ivory pajama trousers","navy robe worn open","navy house slippers"]},
+    {"id":"roster-female-43-athletic","label":"Olive windbreaker · Athletic","image_url":"/images/vell-outfits/asian-roster/female-43-athletic.png","categories":["athletic"],"garments":["olive windbreaker","training polo","track trousers","trail sneakers","sports watch"]},
+    {"id":"roster-female-43-formal","label":"Brick tailored blazer · Formal","image_url":"/images/vell-outfits/asian-roster/female-43-formal.png","categories":["formal"],"garments":["brick tailored blazer","dress shirt","pleated tailored trousers","leather loafers","structured bag"]},
+    {"id":"roster-female-43-street","label":"Sage denim jacket · Street","image_url":"/images/vell-outfits/asian-roster/female-43-street.png","categories":["street"],"garments":["sage denim jacket","hoodie","wide-leg jeans","retro sneakers","canvas messenger bag"]}
+  ],
+  "male-25": [
+    {"id":"roster-male-25-athletic","label":"Cobalt track","image_url":"/images/vell-outfits/asian-roster/male-25-athletic.png","categories":["athletic"],"garments":["cobalt running shell","white technical tee","navy track trousers","blue running shoes","white cap"]},
+    {"id":"roster-male-25-formal","label":"Sand ceremony","image_url":"/images/vell-outfits/asian-roster/male-25-formal.png","categories":["formal"],"garments":["sand suit jacket","white dress shirt","sand tailored trousers","sage tie","brown Derby shoes"]},
+    {"id":"roster-male-25-sleep","label":"Lavender piped pajama shirt · Sleep","image_url":"/images/vell-outfits/asian-roster/male-25-sleep.png","categories":["sleep"],"garments":["lavender piped pajama shirt","matching pajama trousers","open robe","house slippers"]},
+    {"id":"roster-male-25-party","label":"Petrol satin evening jacket · Party","image_url":"/images/vell-outfits/asian-roster/male-25-party.png","categories":["party"],"garments":["petrol satin evening jacket","silk shirt","wide-leg trousers","dress shoes","metallic bracelet"]},
+    {"id":"roster-male-25-street","label":"Teal cropped utility jacket · Street","image_url":"/images/vell-outfits/asian-roster/male-25-street.png","categories":["street"],"garments":["teal cropped utility jacket","striped tee","cargo trousers","high-top sneakers","crossbody bag"]}
+  ],
+  "male-26": [
+    {"id":"roster-male-26-street","label":"Rust layers","image_url":"/images/vell-outfits/asian-roster/male-26-street.png","categories":["street"],"garments":["rust bomber","cream hoodie","black cargo trousers","white high-top sneakers","black crossbody bag"]},
+    {"id":"roster-male-26-sleep","label":"Midnight lounge","image_url":"/images/vell-outfits/asian-roster/male-26-sleep.png","categories":["sleep"],"garments":["navy cotton pajama shirt","matching navy pajama trousers","grey open robe","grey slippers"]},
+    {"id":"roster-male-26-athletic","label":"Espresso windbreaker · Athletic","image_url":"/images/vell-outfits/asian-roster/male-26-athletic.png","categories":["athletic"],"garments":["espresso windbreaker","training polo","track trousers","trail sneakers","sports watch"]},
+    {"id":"roster-male-26-formal","label":"Silver grey tailored blazer · Formal","image_url":"/images/vell-outfits/asian-roster/male-26-formal.png","categories":["formal"],"garments":["silver grey tailored blazer","dress shirt","pleated tailored trousers","leather loafers","structured bag"]},
+    {"id":"roster-male-26-party","label":"Plum satin evening jacket · Party","image_url":"/images/vell-outfits/asian-roster/male-26-party.png","categories":["party"],"garments":["plum satin evening jacket","silk shirt","wide-leg trousers","dress shoes","metallic bracelet"]}
+  ],
+  "male-27": [
+    {"id":"roster-male-27-formal","label":"Graphite suit","image_url":"/images/vell-outfits/asian-roster/male-27-formal.png","categories":["formal"],"garments":["graphite suit jacket","white dress shirt","graphite tailored trousers","burgundy tie","black Oxford shoes"]},
+    {"id":"roster-male-27-athletic","label":"Mint pace","image_url":"/images/vell-outfits/asian-roster/male-27-athletic.png","categories":["athletic"],"garments":["mint technical shell","charcoal training top","black tapered joggers","mint running shoes","black cap"]},
+    {"id":"roster-male-27-sleep","label":"Sapphire piped pajama shirt · Sleep","image_url":"/images/vell-outfits/asian-roster/male-27-sleep.png","categories":["sleep"],"garments":["sapphire piped pajama shirt","matching pajama trousers","open robe","house slippers"]},
+    {"id":"roster-male-27-party","label":"Aubergine satin evening jacket · Party","image_url":"/images/vell-outfits/asian-roster/male-27-party.png","categories":["party"],"garments":["aubergine satin evening jacket","silk shirt","wide-leg trousers","dress shoes","metallic bracelet"]},
+    {"id":"roster-male-27-street","label":"Cobalt cropped utility jacket · Street","image_url":"/images/vell-outfits/asian-roster/male-27-street.png","categories":["street"],"garments":["cobalt cropped utility jacket","striped tee","cargo trousers","high-top sneakers","crossbody bag"]}
+  ],
+  "male-28": [
+    {"id":"roster-male-28-party","label":"Plum velvet","image_url":"/images/vell-outfits/asian-roster/male-28-party.png","categories":["party"],"garments":["plum velvet dinner jacket","black open-collar shirt","black tailored trousers","black loafers","silver watch"]},
+    {"id":"roster-male-28-formal","label":"Pinstripe office","image_url":"/images/vell-outfits/asian-roster/male-28-formal.png","categories":["formal"],"garments":["navy pinstripe suit jacket","sky-blue shirt","matching navy trousers","dark burgundy tie","black Oxfords"]},
+    {"id":"roster-male-28-athletic","label":"Sand windbreaker · Athletic","image_url":"/images/vell-outfits/asian-roster/male-28-athletic.png","categories":["athletic"],"garments":["sand windbreaker","training polo","track trousers","trail sneakers","sports watch"]},
+    {"id":"roster-male-28-sleep","label":"Charcoal piped pajama shirt · Sleep","image_url":"/images/vell-outfits/asian-roster/male-28-sleep.png","categories":["sleep"],"garments":["charcoal piped pajama shirt","matching pajama trousers","open robe","house slippers"]},
+    {"id":"roster-male-28-street","label":"Ochre denim jacket · Street","image_url":"/images/vell-outfits/asian-roster/male-28-street.png","categories":["street"],"garments":["ochre denim jacket","hoodie","wide-leg jeans","retro sneakers","canvas messenger bag"]}
+  ],
+  "male-29": [
+    {"id":"roster-male-29-sleep","label":"Sage lounge","image_url":"/images/vell-outfits/asian-roster/male-29-sleep.png","categories":["sleep"],"garments":["sage piped pajama shirt","matching pajama trousers","cream robe worn open","tan slippers"]},
+    {"id":"roster-male-29-street","label":"Olive commute","image_url":"/images/vell-outfits/asian-roster/male-29-street.png","categories":["street"],"garments":["olive work jacket","striped black and white tee","sand carpenter trousers","brown work boots","olive crossbody bag"]},
+    {"id":"roster-male-29-athletic","label":"Brick track jacket · Athletic","image_url":"/images/vell-outfits/asian-roster/male-29-athletic.png","categories":["athletic"],"garments":["brick track jacket","performance top","training joggers","running shoes","sports cap"]},
+    {"id":"roster-male-29-formal","label":"Sage double-breasted jacket · Formal","image_url":"/images/vell-outfits/asian-roster/male-29-formal.png","categories":["formal"],"garments":["sage double-breasted jacket","silk shirt","straight tailored trousers","leather derby shoes","dress watch"]},
+    {"id":"roster-male-29-party","label":"Forest green velvet jacket · Party","image_url":"/images/vell-outfits/asian-roster/male-29-party.png","categories":["party"],"garments":["forest green velvet jacket","satin top","tapered trousers","patent loafers","metallic clutch"]}
+  ],
+  "male-30": [
+    {"id":"roster-male-30-street","label":"Utility navy","image_url":"/images/vell-outfits/asian-roster/male-30-street.png","categories":["street"],"garments":["navy utility vest","orange long-sleeve tee","olive cargo trousers","black hiking sneakers","navy beanie"]},
+    {"id":"roster-male-30-party","label":"Scarlet club","image_url":"/images/vell-outfits/asian-roster/male-30-party.png","categories":["party"],"garments":["scarlet velvet jacket","black mock-neck shirt","slate tailored trousers","black Chelsea boots","silver watch"]},
+    {"id":"roster-male-30-athletic","label":"Petrol windbreaker · Athletic","image_url":"/images/vell-outfits/asian-roster/male-30-athletic.png","categories":["athletic"],"garments":["petrol windbreaker","training polo","track trousers","trail sneakers","sports watch"]},
+    {"id":"roster-male-30-sleep","label":"Teal piped pajama shirt · Sleep","image_url":"/images/vell-outfits/asian-roster/male-30-sleep.png","categories":["sleep"],"garments":["teal piped pajama shirt","matching pajama trousers","open robe","house slippers"]},
+    {"id":"roster-male-30-formal","label":"Rust double-breasted jacket · Formal","image_url":"/images/vell-outfits/asian-roster/male-30-formal.png","categories":["formal"],"garments":["rust double-breasted jacket","silk shirt","straight tailored trousers","leather derby shoes","dress watch"]}
+  ],
+  "male-32": [
+    {"id":"roster-male-32-athletic","label":"Alpine run","image_url":"/images/vell-outfits/asian-roster/male-32-athletic.png","categories":["athletic"],"garments":["orange running shell","charcoal performance tee","black joggers","grey trail runners","black running cap"]},
+    {"id":"roster-male-32-formal","label":"Steel blue suit","image_url":"/images/vell-outfits/asian-roster/male-32-formal.png","categories":["formal"],"garments":["steel-blue blazer","white shirt","steel-blue trousers","orange silk tie","brown monk strap shoes"]},
+    {"id":"roster-male-32-sleep","label":"Silver grey piped pajama shirt · Sleep","image_url":"/images/vell-outfits/asian-roster/male-32-sleep.png","categories":["sleep"],"garments":["silver grey piped pajama shirt","matching pajama trousers","open robe","house slippers"]},
+    {"id":"roster-male-32-party","label":"Plum satin evening jacket · Party","image_url":"/images/vell-outfits/asian-roster/male-32-party.png","categories":["party"],"garments":["plum satin evening jacket","silk shirt","wide-leg trousers","dress shoes","metallic bracelet"]},
+    {"id":"roster-male-32-street","label":"Burgundy cropped utility jacket · Street","image_url":"/images/vell-outfits/asian-roster/male-32-street.png","categories":["street"],"garments":["burgundy cropped utility jacket","striped tee","cargo trousers","high-top sneakers","crossbody bag"]}
+  ],
+  "male-35": [
+    {"id":"roster-male-35-formal","label":"Ocean tailoring","image_url":"/images/vell-outfits/asian-roster/male-35-formal.png","categories":["formal"],"garments":["deep teal suit jacket","white dress shirt","matching teal trousers","navy tie","dark brown Derby shoes"]},
+    {"id":"roster-male-35-street","label":"Black denim layers","image_url":"/images/vell-outfits/asian-roster/male-35-street.png","categories":["street"],"garments":["black denim jacket","plum hoodie","grey cargo trousers","burgundy high-top shoes","black messenger bag"]},
+    {"id":"roster-male-35-athletic","label":"Aubergine windbreaker · Athletic","image_url":"/images/vell-outfits/asian-roster/male-35-athletic.png","categories":["athletic"],"garments":["aubergine windbreaker","training polo","track trousers","trail sneakers","sports watch"]},
+    {"id":"roster-male-35-sleep","label":"Cobalt piped pajama shirt · Sleep","image_url":"/images/vell-outfits/asian-roster/male-35-sleep.png","categories":["sleep"],"garments":["cobalt piped pajama shirt","matching pajama trousers","open robe","house slippers"]},
+    {"id":"roster-male-35-party","label":"Slate satin evening jacket · Party","image_url":"/images/vell-outfits/asian-roster/male-35-party.png","categories":["party"],"garments":["slate satin evening jacket","silk shirt","wide-leg trousers","dress shoes","metallic bracelet"]}
+  ],
+  "male-40": [
+    {"id":"roster-male-40-party","label":"Champagne dinner","image_url":"/images/vell-outfits/asian-roster/male-40-party.png","categories":["party"],"garments":["cream dinner jacket","black shirt","black tapered trousers","black patent loafers","cream pocket square"]},
+    {"id":"roster-male-40-athletic","label":"Coastal training","image_url":"/images/vell-outfits/asian-roster/male-40-athletic.png","categories":["athletic"],"garments":["turquoise track jacket","white training polo","navy track pants","grey running shoes","turquoise cap"]},
+    {"id":"roster-male-40-sleep","label":"Charcoal piped pajama shirt · Sleep","image_url":"/images/vell-outfits/asian-roster/male-40-sleep.png","categories":["sleep"],"garments":["charcoal piped pajama shirt","matching pajama trousers","open robe","house slippers"]},
+    {"id":"roster-male-40-formal","label":"Ochre double-breasted jacket · Formal","image_url":"/images/vell-outfits/asian-roster/male-40-formal.png","categories":["formal"],"garments":["ochre double-breasted jacket","silk shirt","straight tailored trousers","leather derby shoes","dress watch"]},
+    {"id":"roster-male-40-street","label":"Navy cropped utility jacket · Street","image_url":"/images/vell-outfits/asian-roster/male-40-street.png","categories":["street"],"garments":["navy cropped utility jacket","striped tee","cargo trousers","high-top sneakers","crossbody bag"]}
+  ],
+  "male-43": [
+    {"id":"roster-male-43-street","label":"Sand and indigo","image_url":"/images/vell-outfits/asian-roster/male-43-street.png","categories":["street"],"garments":["sand chore jacket","navy striped knit","indigo straight jeans","tan boots","brown canvas messenger bag"]},
+    {"id":"roster-male-43-sleep","label":"Heather lounge","image_url":"/images/vell-outfits/asian-roster/male-43-sleep.png","categories":["sleep"],"garments":["light grey pajama top","matching piped grey pajama trousers","deep blue open robe","navy house slippers"]},
+    {"id":"roster-male-43-athletic","label":"Sage windbreaker · Athletic","image_url":"/images/vell-outfits/asian-roster/male-43-athletic.png","categories":["athletic"],"garments":["sage windbreaker","training polo","track trousers","trail sneakers","sports watch"]},
+    {"id":"roster-male-43-formal","label":"Forest green tailored blazer · Formal","image_url":"/images/vell-outfits/asian-roster/male-43-formal.png","categories":["formal"],"garments":["forest green tailored blazer","dress shirt","pleated tailored trousers","leather loafers","structured bag"]},
+    {"id":"roster-male-43-party","label":"Olive satin evening jacket · Party","image_url":"/images/vell-outfits/asian-roster/male-43-party.png","categories":["party"],"garments":["olive satin evening jacket","silk shirt","wide-leg trousers","dress shoes","metallic bracelet"]}
+  ]
+}

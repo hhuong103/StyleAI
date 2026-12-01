@@ -1,5 +1,23 @@
 name: styleai
 services:
+  ollama:
+    image: ollama/ollama:0.15.6
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      # Keep Mira's model resident after the readiness warm-up. Otherwise the
+      # first user turn after five idle minutes pays the CPU model-load cost.
+      OLLAMA_KEEP_ALIVE: "-1"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      # A model listing only proves the daemon is up. This warm-up makes the
+      # service healthy only after the model can actually answer a request.
+      test: ["CMD-SHELL", "ollama ps | grep -q 'qwen3:1.7b' || ollama run qwen3:1.7b 'Reply OK only.' >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 45s
+      retries: 12
+    restart: unless-stopped
   postgres:
     image: postgres:16-alpine
     environment:
@@ -27,13 +45,28 @@ services:
       REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-604800}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      VELL_VOICE_PROVIDER: local
+      VELL_LOCAL_TTS_PROVIDER: ${VELL_LOCAL_TTS_PROVIDER:-local}
+      VELL_LOCAL_CHAT_PROVIDER: ${VELL_LOCAL_CHAT_PROVIDER:-local}
+      VELL_LOCAL_LLM_URL: http://ollama:11434
+      VELL_LOCAL_LLM_MODEL: ${VELL_LOCAL_LLM_MODEL:-qwen3:1.7b}
+      VELL_STT_MODEL: ${VELL_STT_MODEL:-base.en}
+      VELL_STT_CACHE: /app/stt-models
+      VELL_VOICE_ENABLED: ${VELL_VOICE_ENABLED:-false}
+      VELL_VOICE_MODEL: ${VELL_VOICE_MODEL:-gpt-realtime-2.1}
+      VELL_VOICE_VOICE: ${VELL_VOICE_VOICE:-marin}
       GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-gemini-3.1-flash-image}
       VELL_SEGMENTATION_URL: ${VELL_SEGMENTATION_URL:-}
       VELL_SEGMENTATION_TOKEN: ${VELL_SEGMENTATION_TOKEN:-}
       VELL_JOB_TIMEOUT_SECONDS: ${VELL_JOB_TIMEOUT_SECONDS:-540}
     volumes:
       - media_data:/app/media
+      - stt_models:/app/stt-models
     depends_on:
+      ollama:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       migrate:
@@ -107,5 +140,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 volumes:
+  ollama_models:
+  stt_models:
   postgres_data:
   media_data:

@@ -11,6 +11,20 @@ class Settings:
     secret: str = os.getenv("JWT_SECRET", "local-development-only-change-before-deploy-000000")
     google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+    openai_api_key: str = os.getenv("OPENAI_API_KEY", "").strip()
+    openrouter_api_key: str = os.getenv("OPENROUTER_API_KEY", "").strip()
+    vell_voice_provider: str = os.getenv("VELL_VOICE_PROVIDER", "local").strip()
+    # Local means local: merely defining an OpenRouter key must never silently
+    # route a conversation or speech request to a paid external provider.
+    vell_local_tts_provider: str = os.getenv("VELL_LOCAL_TTS_PROVIDER", "local").strip().lower()
+    vell_local_chat_provider: str = os.getenv("VELL_LOCAL_CHAT_PROVIDER", "local").strip().lower()
+    vell_local_llm_url: str = os.getenv("VELL_LOCAL_LLM_URL", "http://ollama:11434").rstrip("/")
+    vell_local_llm_model: str = os.getenv("VELL_LOCAL_LLM_MODEL", "qwen3:1.7b").strip()
+    vell_stt_model: str = os.getenv("VELL_STT_MODEL", "base.en").strip()
+    vell_stt_cache: str = os.getenv("VELL_STT_CACHE", "/app/stt-models").strip()
+    vell_voice_enabled: bool = os.getenv("VELL_VOICE_ENABLED", "false").lower() == "true"
+    vell_voice_model: str = os.getenv("VELL_VOICE_MODEL", "gpt-realtime-2.1").strip()
+    vell_voice_voice: str = os.getenv("VELL_VOICE_VOICE", "marin").strip()
     gemini_image_model: str = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image").strip()
     media_root: Path = Path(os.getenv("MEDIA_ROOT", "./media"))
     access_ttl: int = int(os.getenv("ACCESS_TOKEN_TTL", "900"))

@@ -16,7 +16,7 @@ export function Navigation() {
   const router = useRouter();
   const client = useQueryClient();
   const toast = useToast();
-  if (pathname === "/vell") return null;
+  if (pathname === "/try-on" || pathname === "/vell" || pathname.startsWith("/vell/")) return null;
   async function logout() {
     try {
       await api("/auth/logout", { method: "POST" });
@@ -38,6 +38,7 @@ export function Navigation() {
       <nav className={`nav ${open ? "open" : ""}`} aria-label={tr("\u0110i\u1EC1u h\u01B0\u1EDBng ch\u00EDnh")}>
         {[
           ["/vell", "VELL"],
+          ["/try-on", "Try on"],
           ["/looks", tr("The Looks")],
           ["/stylist", tr("AI Stylist")],
         ].map(([href, text]) => (<Link onClick={() => setOpen(false)} className={pathname.startsWith(href) ? "active" : ""} key={href} href={href}>
@@ -78,7 +79,7 @@ export function Navigation() {
 export function Footer() {
   const { tr, label, money, productName, localeTag } = useI18n();
   const pathname = usePathname();
-  if (pathname === "/vell") return null;
+  if (pathname === "/try-on" || pathname === "/vell" || pathname.startsWith("/vell/")) return null;
   return (<footer className="footer">
     <div className="container footer-inner">
       <Link className="wordmark" href="/">

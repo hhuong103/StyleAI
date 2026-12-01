@@ -1,0 +1,525 @@
+import asyncio
+import json
+from dataclasses import replace
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import settings
+from app.core.errors import AppError
+from app.main import app
+from app.modules.auth.security import current_user
+from app.modules.vell import voice_service
+from app.modules.vell.local_voice import LocalVoice, _tools_for_turn
+from app.modules.vell.openrouter_voice import OpenRouterVoice
+from app.modules.vell.voice_provider import OpenAIRealtimeProvider
+
+SDP = "v=0\r\no=- 123 1 IN IP4 127.0.0.1\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
+
+
+def test_measurements_are_collected_without_overwriting_age_or_occasion():
+    from app.modules.vell.local_voice import _consultation_arguments
+    memory = {"fashion_preferences": {"outfit_category": "sleep", "model_presentation": "FEMALE", "age_group": "28"}}
+    for text in ("I am 165 cm tall", "60"):
+        args = _consultation_arguments(text, memory)
+        memory["fashion_preferences"].update(args)
+    assert memory["fashion_preferences"] == {
+        "outfit_category": "sleep", "model_presentation": "FEMALE", "age_group": "28",
+        "height_cm": 165, "weight_kg": 60,
+    }
+
+
+@pytest.mark.parametrize("tool", ["consult_wardrobe", "update_style_brief"])
+@pytest.mark.parametrize("saved", [{}, {"outfit_category": "sleep", "age_group": "28", "model_presentation": "FEMALE"}])
+def test_provider_cannot_invent_formal_or_overwrite_user_facts(monkeypatch, tool, saved):
+    class FabricatingProvider:
+        async def chat(self, messages, memory):
+            return {"role": "assistant", "content": "", "tool_calls": [{
+                "id": "test", "type": "function", "function": {
+                    "name": tool,
+                    "arguments": json.dumps({"outfit_category": "formal", "age_group": "40", "model_presentation": "MALE"}),
+                },
+            }]}
+    monkeypatch.setattr(voice_service, "uses_cloud_chat", lambda: False)
+    monkeypatch.setattr(voice_service, "get_turn_provider", FabricatingProvider)
+    result = asyncio.run(voice_service.chat(
+        [{"role": "user", "content": "Could you suggest something suitable?"}],
+        {"fashion_preferences": saved},
+    ))
+    function = result["tool_calls"][0]["function"]
+    assert function["name"] == "consult_wardrobe"
+    assert json.loads(function["arguments"]) == saved
+
+
+@pytest.mark.parametrize("utterance, category", [
+    ("I am going running", "athletic"),
+    ("Something for yoga", "athletic"),
+    ("For going to bed", "sleep"),
+    ("For shopping", "everyday"),
+])
+def test_natural_occasion_does_not_reuse_formal(utterance, category):
+    result = asyncio.run(voice_service.chat(
+        [{"role": "user", "content": utterance}],
+        {"fashion_preferences": {"outfit_category": "formal"}},
+    ))
+    assert json.loads(result["tool_calls"][0]["function"]["arguments"])["outfit_category"] == category
+
+
+def test_unknown_new_occasion_requires_clarification_instead_of_old_formal():
+    result = asyncio.run(voice_service.chat(
+        [{"role": "user", "content": "I want an outfit for a special gathering"}],
+        {"fashion_preferences": {"outfit_category": "formal", "age_group": "28", "model_presentation": "FEMALE"}},
+    ))
+    args = json.loads(result["tool_calls"][0]["function"]["arguments"])
+    assert args == {"outfit_category": "all", "age_group": "28", "model_presentation": "FEMALE"}
+
+
+def test_sleeping_request_survives_ambiguous_gender_transcript_and_age():
+    memory = {"fashion_preferences": {}}
+    for text, category in [
+        ("could you suggest me an outfit for sleeping?", "sleep"),
+        ("formal.", "sleep"),  # Ambiguous answer to the gender question.
+        ("female", "sleep"),
+        ("I am 22", "sleep"),
+        ("Actually an outfit for formal please", "formal"),
+    ]:
+        result = asyncio.run(voice_service.chat([{"role": "user", "content": text}], memory))
+        args = json.loads(result["tool_calls"][0]["function"]["arguments"])
+        assert args["outfit_category"] == category
+        memory["fashion_preferences"].update(args)
+
+
+def test_openrouter_takes_precedence_without_exposing_key(voice_client, monkeypatch):
+    monkeypatch.setattr(
+        voice_service,
+        "settings",
+        replace(voice_service.settings, openrouter_api_key="router-only-test"),
+    )
+    config = voice_client.get("/api/v1/vell/voice/config")
+    assert config.json()["data"]["provider"] == "openrouter"
+    assert config.json()["data"]["transport"] == "push_to_talk"
+    assert "router-only-test" not in config.text
+    result = voice_client.post("/api/v1/vell/voice/sessions", json={"sdp": SDP})
+    assert result.status_code == 409
+
+
+def test_ara_speech_adds_a_pause_between_paragraphs():
+    def reply(request):
+        assert request.url.path.endswith("/audio/speech")
+        payload = json.loads(request.content)
+        assert payload["voice"] == "ara"
+        assert payload["input"] == "Try a linen blazer. [pause] Want to see it on?"
+        return httpx.Response(200, headers={"Content-Type": "audio/mpeg"}, content=b"test")
+
+    result = asyncio.run(
+        OpenRouterVoice(httpx.MockTransport(reply)).speech(
+            "Try a linen blazer.\n\nWant to see it on?"
+        )
+    )
+    assert result["audio"] == "dGVzdA=="
+
+
+def test_local_pipeline_uses_cloud_chat_when_configured(monkeypatch):
+    monkeypatch.setattr(voice_service, "settings", replace(
+        settings, vell_voice_provider="local", vell_local_chat_provider="auto",
+        openrouter_api_key="test",
+    ))
+    class Cloud:
+        async def chat(self, messages, memory):
+            assert messages[0]["content"] == "How do I care for linen?"
+            return {"content": "Try a linen shirt.", "tool_calls": []}
+    monkeypatch.setattr(voice_service, "OpenRouterVoice", Cloud)
+    assert asyncio.run(voice_service.chat(
+        [{"role": "user", "content": "How do I care for linen?"}], None,
+    ))["content"] == "Try a linen shirt."
+    assert voice_service.public_config()["chat_provider"] == "openrouter"
+
+
+def test_openrouter_key_does_not_override_explicit_local_pipeline(monkeypatch):
+    monkeypatch.setattr(voice_service, "settings", replace(
+        settings,
+        vell_voice_provider="local",
+        vell_local_chat_provider="local",
+        vell_local_tts_provider="local",
+        openrouter_api_key="configured-but-not-selected",
+    ))
+
+    assert voice_service.uses_cloud_chat() is False
+    assert voice_service.uses_neural_speech() is False
+    config = voice_service.public_config()
+    assert config["provider"] == "local"
+    assert config["chat_provider"] == "ollama"
+    assert config["voice"] == "en-us+f3"
+
+
+def test_local_tool_prompt_is_scoped_to_the_current_intent():
+    tools = [
+        {"function": {"name": name}}
+        for name in ("consult_wardrobe", "get_product_link", "save_outfit")
+    ]
+    assert _tools_for_turn(tools, [{"role": "user", "content": "Hello Mira"}]) == []
+    selected = _tools_for_turn(
+        tools,
+        [{"role": "user", "content": "I want a formal outfit and a product link"}],
+    )
+    assert [tool["function"]["name"] for tool in selected] == [
+        "consult_wardrobe",
+        "get_product_link",
+    ]
+
+
+def test_local_consultation_merges_saved_category_with_new_age_and_presentation():
+    result = asyncio.run(LocalVoice().chat(
+        [{"role": "user", "content": "I am a 35 year old man."}],
+        {"fashion_preferences": {"outfit_category": "formal"}},
+    ))
+    assert result["content"] == ""
+    assert len(result["tool_calls"]) == 1
+    call = result["tool_calls"][0]["function"]
+    assert call["name"] == "consult_wardrobe"
+    assert json.loads(call["arguments"]) == {
+        "outfit_category": "formal",
+        "model_presentation": "MALE",
+        "age_group": "35",
+    }
+
+
+def test_local_consultation_uses_everyday_request_with_stale_mira_name():
+    result = asyncio.run(LocalVoice().chat(
+        [{"role": "user", "content": "Could you suggest me an outfit for everyday?"}],
+        {"fashion_preferences": {"model_name": "Mira", "outfit_category": "formal", "age_group": "35"}},
+    ))
+    call = result["tool_calls"][0]["function"]
+    assert call["name"] == "consult_wardrobe"
+    assert json.loads(call["arguments"]) == {"outfit_category": "everyday", "age_group": "35"}
+
+
+@pytest.mark.parametrize("answer,colors", [("Blue", ["blue"]), ("skip", []), ("No preference", [])])
+def test_local_color_answer_preserves_required_brief(answer, colors):
+    result = asyncio.run(LocalVoice().chat(
+        [{"role": "user", "content": answer}],
+        {"fashion_preferences": {"model_presentation": "MALE", "age_group": "35", "outfit_category": "everyday"}},
+    ))
+    args = json.loads(result["tool_calls"][0]["function"]["arguments"])
+    assert args == {"model_presentation": "MALE", "age_group": "35", "outfit_category": "everyday", "colors": colors}
+
+
+@pytest.mark.parametrize("spoken,category", [
+    ("every day", "everyday"), ("gym", "athletic"), ("sleepwear", "sleep"),
+    ("formal", "formal"), ("birthday party", "party"), ("streetwear", "street"),
+])
+def test_all_chat_providers_route_actual_occasion_before_inference(monkeypatch, spoken, category):
+    monkeypatch.setattr(voice_service, "uses_cloud_chat", lambda: True)
+    memory = {"fashion_preferences": {"model_presentation": "MALE", "age_group": "28", "outfit_category": "formal"}}
+    result = asyncio.run(voice_service.chat(
+        [{"role": "user", "content": f"Could you suggest an outfit for {spoken}?"}],
+        memory,
+    ))
+    args = json.loads(result["tool_calls"][0]["function"]["arguments"])
+    assert args["outfit_category"] == category
+    # The age answer on the next turn must retain the user's chosen category.
+    memory["fashion_preferences"].update(args)
+    followup = asyncio.run(voice_service.chat(
+        [{"role": "user", "content": "I'm 32"}], memory,
+    ))
+    assert json.loads(followup["tool_calls"][0]["function"]["arguments"])["outfit_category"] == category
+
+
+def test_local_consultation_replaces_stale_named_model():
+    result = asyncio.run(LocalVoice().chat(
+        [{"role": "user", "content": "35, male."}],
+        {"fashion_preferences": {"model_name": "Linh", "outfit_category": "formal"}},
+    ))
+    call = result["tool_calls"][0]["function"]
+    assert json.loads(call["arguments"]) == {
+        "model_presentation": "MALE", "age_group": "35", "outfit_category": "formal",
+    }
+
+
+def test_local_consultation_summarizes_verified_tool_result_without_second_inference():
+    result = asyncio.run(LocalVoice().chat(
+        [{
+            "role": "tool",
+            "tool_call_id": "test-call",
+            "content": json.dumps({
+                "status": "recommended",
+                "model_name": "Alex",
+                "outfits": [{"label": "Formal tailoring"}],
+            }),
+        }],
+        {},
+    ))
+    assert result == {
+        "role": "assistant",
+        "content": "I found Formal tailoring for Alex. The first matching look is selected in VELL.",
+        "tool_calls": [],
+    }
+
+
+@pytest.mark.parametrize("provider", [LocalVoice, OpenRouterVoice])
+def test_voice_uses_grounded_catalog_reply_without_inference(provider):
+    recommendation = "This look includes a sage satin dress, which matches your color preference."
+    result = asyncio.run(provider().chat(
+        [{"role": "tool", "content": json.dumps({
+            "status": "recommended", "recommendation_text": recommendation,
+        })}],
+        {},
+    ))
+    assert result["content"] == recommendation
+    assert result["tool_calls"] == []
+
+
+def test_local_chat_timeout_returns_a_clear_api_error(monkeypatch):
+    monkeypatch.setattr(voice_service, "settings", replace(
+        settings, vell_voice_provider="local", vell_local_chat_provider="local",
+        openrouter_api_key="test",
+    ))
+    class Slow:
+        async def chat(self, messages, memory):
+            raise TimeoutError
+    monkeypatch.setattr(voice_service, "get_turn_provider", Slow)
+    with pytest.raises(AppError) as error:
+        asyncio.run(voice_service.chat([{"role": "user", "content": "Hi"}], None))
+    assert error.value.code == "VOICE_CHAT_TIMEOUT"
+
+
+def test_local_voice_falls_back_if_neural_tts_is_unavailable(monkeypatch):
+    monkeypatch.setattr(
+        voice_service,
+        "settings",
+        replace(settings, vell_voice_provider="local", vell_local_tts_provider="auto", openrouter_api_key="test"),
+    )
+
+    class Cloud:
+        async def speech(self, text):
+            raise AppError(402, "VOICE_ROUTER_CREDITS", "No credits")
+
+    class Local:
+        async def speech(self, text):
+            assert text == "Try a linen blazer."
+            return {"audio": "local-audio", "mime_type": "audio/wav"}
+
+    monkeypatch.setattr(voice_service, "OpenRouterVoice", Cloud)
+    monkeypatch.setattr(voice_service, "get_turn_provider", Local)
+    assert asyncio.run(voice_service.synthesize("Try a linen blazer."))["mime_type"] == "audio/wav"
+
+
+def test_voice_transcription_routes_to_local_service(voice_client, monkeypatch):
+    from app.modules.vell import voice_router
+
+    monkeypatch.setattr(
+        voice_service, "settings",
+        replace(voice_service.settings, openrouter_api_key="router-only-test"),
+    )
+    calls = []
+
+    def local(data, format):
+        calls.append(format)
+        return {"text": "Please select a male model."}
+
+    monkeypatch.setattr(voice_router, "local_transcribe", local)
+    response = voice_client.post(
+        "/api/v1/vell/voice/openrouter/transcribe",
+        json={"data": "A" * 24, "format": "wav"},
+    )
+    assert response.status_code == 200
+    assert calls == ["wav"]
+    assert response.json()["data"]["text"] == "Please select a male model."
+    assert voice_client.get("/api/v1/vell/voice/config").json()["data"]["transcription_provider"] == "local_faster_whisper"
+
+
+def test_openrouter_audio_minimum_is_reported_without_provider_payload():
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(402, json={
+            "error": {"message": "This request requires at least $0.50 in balance for audio", "private": "secret"}
+        })
+    )
+    with pytest.raises(AppError) as error:
+        asyncio.run(OpenRouterVoice(transport).request("audio/transcriptions", {}))
+    assert error.value.code == "VOICE_ROUTER_AUDIO_MINIMUM"
+    assert "secret" not in error.value.message
+
+
+@pytest.fixture
+def voice_client(monkeypatch):
+    monkeypatch.setattr(
+        voice_service,
+        "settings",
+        replace(
+            settings,
+            openai_api_key="secret-only-test",
+            openrouter_api_key="",
+            vell_voice_provider="openai",
+            vell_voice_enabled=True,
+        ),
+    )
+    voice_service._attempts.clear()
+    app.dependency_overrides[current_user] = lambda: SimpleNamespace(id="voice-test-user")
+
+    class Provider:
+        async def connect(self, offer):
+            assert offer == SDP
+            return SDP
+
+    app.dependency_overrides[voice_service.get_provider] = lambda: Provider()
+    with TestClient(app) as client:
+        token = client.get("/api/v1/auth/csrf").json()["data"]["csrf_token"]
+        client.headers.update({"origin": settings.app_origin, "x-csrf-token": token})
+        yield client
+    app.dependency_overrides.clear()
+    voice_service._attempts.clear()
+
+
+def test_voice_config_and_signaling_keep_keys_private(voice_client):
+    config = voice_client.get("/api/v1/vell/voice/config")
+    assert config.status_code == 200
+    assert config.json()["data"]["configured"] is True
+    assert "secret-only-test" not in config.text
+    result = voice_client.post("/api/v1/vell/voice/sessions", json={"sdp": SDP})
+    assert result.status_code == 200
+    assert result.json()["data"] == {"sdp": SDP, "type": "answer"}
+    assert result.headers["cache-control"] == "no-store"
+    assert voice_client.get("/api/v1/vell/config").status_code == 200
+    assert voice_client.get("/health/live").status_code == 200
+
+
+def test_voice_requires_auth_csrf_and_valid_offer(voice_client):
+    assert (
+        voice_client.post("/api/v1/vell/voice/sessions", json={"sdp": "invalid"}).status_code == 422
+    )
+    assert (
+        voice_client.post(
+            "/api/v1/vell/voice/sessions", json={"sdp": SDP, "model": "override"}
+        ).status_code
+        == 422
+    )
+    assert (
+        voice_client.post(
+            "/api/v1/vell/voice/sessions", json={"sdp": SDP + "m=video 9"}
+        ).status_code
+        == 422
+    )
+    assert (
+        voice_client.post(
+            "/api/v1/vell/voice/sessions", json={"sdp": "v=0" + "x" * 65536}
+        ).status_code
+        == 422
+    )
+    assert (
+        voice_client.post(
+            "/api/v1/vell/voice/sessions", json={"sdp": SDP}, headers={"x-csrf-token": ""}
+        ).status_code
+        == 403
+    )
+    assert (
+        voice_client.post(
+            "/api/v1/vell/voice/sessions",
+            json={"sdp": SDP},
+            headers={"origin": "https://other.test"},
+        ).status_code
+        == 403
+    )
+    del app.dependency_overrides[current_user]
+    assert voice_client.post("/api/v1/vell/voice/sessions", json={"sdp": SDP}).status_code == 401
+
+
+def test_missing_provider_never_returns_success(voice_client, monkeypatch):
+    monkeypatch.setattr(
+        voice_service, "settings", replace(voice_service.settings, openai_api_key="")
+    )
+    assert voice_client.get("/api/v1/vell/voice/config").json()["data"]["configured"] is False
+    result = voice_client.post("/api/v1/vell/voice/sessions", json={"sdp": SDP})
+    assert result.status_code == 503
+    assert result.json()["error"]["code"] == "VOICE_NOT_CONFIGURED"
+
+
+def test_voice_rate_limit(voice_client):
+    for _ in range(5):
+        assert (
+            voice_client.post("/api/v1/vell/voice/sessions", json={"sdp": SDP}).status_code == 200
+        )
+    assert voice_client.post("/api/v1/vell/voice/sessions", json={"sdp": SDP}).status_code == 429
+
+
+def test_provider_sets_english_vad_interruption_and_advisor_tools():
+    def handle(request):
+        assert request.url == "https://api.openai.com/v1/realtime/calls"
+        assert request.headers["authorization"] == "Bearer test-key"
+        body = request.read().decode()
+        for text in [
+            '"interrupt_response": true',
+            '"semantic_vad"',
+            '"language": "en"',
+            '"name": "update_style_brief"',
+            '"name": "request_try_on"',
+            '"noise_reduction"',
+            '"type": "realtime"',
+        ]:
+            assert text in body
+        return httpx.Response(201, text=SDP)
+
+    provider = OpenAIRealtimeProvider(
+        replace(settings, openai_api_key="test-key"), httpx.MockTransport(handle)
+    )
+    assert asyncio.run(provider.connect(SDP)) == SDP
+
+
+@pytest.mark.parametrize(
+    "status,body,code",
+    [
+        (401, "secret", "VOICE_PROVIDER_AUTH"),
+        (403, "secret", "VOICE_PROVIDER_AUTH"),
+        (429, "quota", "VOICE_PROVIDER_LIMIT"),
+        (
+            429,
+            '{"error":{"type":"insufficient_quota","code":"credit_balance_exhausted","message":"secret"}}',
+            "VOICE_PROVIDER_CREDIT_EXHAUSTED",
+        ),
+        (429, '{"error":{"type":"insufficient_quota"}}', "VOICE_PROVIDER_QUOTA_EXHAUSTED"),
+        (429, '{"error":{"code":"rate_limit_exceeded"}}', "VOICE_PROVIDER_RATE_LIMITED"),
+        (429, '{"error":[]}', "VOICE_PROVIDER_LIMIT"),
+        (500, "secret", "VOICE_INVALID_RESPONSE"),
+        (200, "not sdp", "VOICE_INVALID_RESPONSE"),
+    ],
+)
+def test_provider_errors_are_sanitized(status, body, code):
+    provider = OpenAIRealtimeProvider(
+        settings, httpx.MockTransport(lambda _: httpx.Response(status, text=body))
+    )
+    with pytest.raises(AppError) as error:
+        asyncio.run(provider.connect(SDP))
+    assert error.value.code == code
+    assert "secret" not in error.value.message
+
+
+def test_provider_timeout():
+    def timeout(_):
+        raise httpx.ReadTimeout("secret internal details")
+
+    with pytest.raises(AppError) as error:
+        asyncio.run(OpenAIRealtimeProvider(settings, httpx.MockTransport(timeout)).connect(SDP))
+    assert error.value.status == 504
+@pytest.mark.parametrize("utterance, expected", [
+    ("Something for coffee", "everyday"),
+    ("I want to travel", "everyday"),
+    ("An outfit for working out", "athletic"),
+    ("For sleeping", "sleep"),
+    ("For a night out", "party"),
+    ("Streetwear please", "street"),
+    ("Not formal, everyday please", "everyday"),
+    ("Party instead of formal", "party"),
+    ("Formal or party", "all"),
+    ("Not formal", "all"),
+])
+def test_occasion_corrections_use_positive_user_intent(utterance, expected):
+    from app.modules.vell.local_voice import _consultation_arguments
+    memory = {"fashion_preferences": {
+        "outfit_category": "formal", "model_presentation": "FEMALE", "age_group": "28",
+    }}
+    args = _consultation_arguments(utterance, memory)
+    assert args["outfit_category"] == expected
+    assert args["model_presentation"] == "FEMALE"
+    assert args["age_group"] == "28"
+

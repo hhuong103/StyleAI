@@ -44,17 +44,15 @@ export function clearSession() {
   csrf = undefined;
 }
 async function refreshSession() {
-  refreshPending ??= (async () => {
-    const token = await getCsrf();
-    const response = await fetch("/api/v1/auth/refresh", {
-      method: "POST",
-      headers: { "X-CSRF-Token": token },
-      credentials: "same-origin",
+  refreshPending ??= api("/auth/refresh", { method: "POST" })
+    .then(() => true)
+    .catch((error) => {
+      if (error instanceof ApiError && error.status === 401) return false;
+      throw error;
+    })
+    .finally(() => {
+      refreshPending = undefined;
     });
-    return response.ok;
-  })().finally(() => {
-    refreshPending = undefined;
-  });
   return refreshPending;
 }
 export async function api<T>(
@@ -96,7 +94,7 @@ export async function api<T>(
       data: undefined as T,
       meta: { request_id: response.headers.get("X-Request-ID") || "" },
     };
-  const payload = await response.json();
+  const payload = await response.json().catch(() => null);
   if (!response.ok) {
     if (
       retry &&
@@ -105,17 +103,26 @@ export async function api<T>(
       (await refreshSession())
     )
       return api<T>(path, options, false);
-    if (retry && payload.error?.code === "CSRF_INVALID") {
-      csrf = undefined;
+    if (retry && payload?.error?.code === "CSRF_INVALID") {
+      if (csrf === headers.get("X-CSRF-Token")) csrf = undefined;
       return api<T>(path, options, false);
     }
     throw new ApiError(
       response.status,
-      payload.error?.code || "REQUEST_FAILED",
-      payload.error?.message || "Yêu cầu thất bại.",
-      payload.error?.details,
+      payload?.error?.code || "REQUEST_FAILED",
+      payload?.error?.message ||
+        (response.status >= 500
+          ? "Máy chủ tạm thời không phản hồi. Vui lòng thử lại."
+          : "Yêu cầu thất bại."),
+      payload?.error?.details,
     );
   }
+  if (!payload)
+    throw new ApiError(
+      response.status,
+      "INVALID_RESPONSE",
+      "Máy chủ trả dữ liệu không hợp lệ.",
+    );
   return payload as ApiResult<T>;
 }
 export const json = (value: unknown) => JSON.stringify(value);

@@ -1,0 +1,590 @@
+{
+  "Han Seo-yeon": [
+    {
+      "look_id": "denim",
+      "label": "City denim",
+      "categories": [
+        "everyday",
+        "street"
+      ],
+      "garments": [
+        "Black sleeveless top",
+        "Denim midi skirt",
+        "Black boots"
+      ]
+    },
+    {
+      "look_id": "cream",
+      "label": "Soft ivory",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Ivory blouse",
+        "Ivory trousers",
+        "Neutral shoes"
+      ]
+    },
+    {
+      "look_id": "grey",
+      "label": "Everyday ease",
+      "categories": [
+        "everyday",
+        "athletic"
+      ],
+      "garments": [
+        "White long-sleeved top",
+        "Grey trousers",
+        "Neutral shoes"
+      ]
+    },
+    {
+      "look_id": "lavender",
+      "label": "Lavender tailoring",
+      "categories": [
+        "formal",
+        "party"
+      ],
+      "garments": [
+        "Lavender blazer",
+        "White top",
+        "Lavender trousers",
+        "White shoes"
+      ]
+    },
+    {
+      "look_id": "blue",
+      "label": "Blue lounge",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Satin pajama shirt",
+        "Satin pajama trousers",
+        "Slippers"
+      ]
+    },
+    {
+      "look_id": "formal",
+      "label": "Black tailoring",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Black blazer",
+        "White top",
+        "Black trousers",
+        "Black shoes"
+      ]
+    },
+    {
+      "look_id": "sage",
+      "label": "Sage satin",
+      "categories": [
+        "party",
+        "formal"
+      ],
+      "garments": [
+        "Sage satin dress",
+        "Neutral shoes"
+      ]
+    },
+    {
+      "look_id": "street",
+      "label": "Casual streetwear",
+      "categories": [
+        "everyday",
+        "street"
+      ],
+      "garments": [
+        "Black leather bomber",
+        "White cropped T-shirt",
+        "Olive cargo trousers",
+        "Black boots"
+      ]
+    }
+  ],
+  "Alex": [
+    {
+      "look_id": "alex-everyday",
+      "label": "Alex · Everyday",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Polo shirt",
+        "Chinos"
+      ]
+    },
+    {
+      "look_id": "alex-athletic",
+      "label": "Alex · Athletic",
+      "categories": [
+        "athletic"
+      ],
+      "garments": [
+        "Athletic top",
+        "Joggers"
+      ]
+    },
+    {
+      "look_id": "alex-sleep",
+      "label": "Alex · Sleep",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Pajama top",
+        "Pajama trousers"
+      ]
+    },
+    {
+      "look_id": "alex-formal",
+      "label": "Alex · Formal",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Suit jacket",
+        "Suit trousers"
+      ]
+    },
+    {
+      "look_id": "alex-party",
+      "label": "Alex · Party",
+      "categories": [
+        "party"
+      ],
+      "garments": [
+        "Velvet jacket",
+        "Trousers"
+      ]
+    },
+    {
+      "look_id": "alex-street",
+      "label": "Alex · Street",
+      "categories": [
+        "street"
+      ],
+      "garments": [
+        "Bomber jacket",
+        "T-shirt",
+        "Cargo trousers"
+      ]
+    }
+  ],
+  "Minh": [
+    {
+      "look_id": "minh-everyday",
+      "label": "Minh · Everyday",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Polo shirt",
+        "Chinos"
+      ]
+    },
+    {
+      "look_id": "minh-athletic",
+      "label": "Minh · Athletic",
+      "categories": [
+        "athletic"
+      ],
+      "garments": [
+        "Athletic top",
+        "Joggers"
+      ]
+    },
+    {
+      "look_id": "minh-sleep",
+      "label": "Minh · Sleep",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Pajama top",
+        "Pajama trousers"
+      ]
+    },
+    {
+      "look_id": "minh-formal",
+      "label": "Minh · Formal",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Suit jacket",
+        "Suit trousers"
+      ]
+    },
+    {
+      "look_id": "minh-party",
+      "label": "Minh · Party",
+      "categories": [
+        "party"
+      ],
+      "garments": [
+        "Velvet jacket",
+        "Trousers"
+      ]
+    },
+    {
+      "look_id": "minh-street",
+      "label": "Minh · Street",
+      "categories": [
+        "street"
+      ],
+      "garments": [
+        "Bomber jacket",
+        "T-shirt",
+        "Cargo trousers"
+      ]
+    }
+  ],
+  "Marcus": [
+    {
+      "look_id": "marcus-everyday",
+      "label": "Marcus · Everyday",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Polo shirt",
+        "Chinos"
+      ]
+    },
+    {
+      "look_id": "marcus-athletic",
+      "label": "Marcus · Athletic",
+      "categories": [
+        "athletic"
+      ],
+      "garments": [
+        "Athletic top",
+        "Joggers"
+      ]
+    },
+    {
+      "look_id": "marcus-sleep",
+      "label": "Marcus · Sleep",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Pajama top",
+        "Pajama trousers"
+      ]
+    },
+    {
+      "look_id": "marcus-formal",
+      "label": "Marcus · Formal",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Suit jacket",
+        "Suit trousers"
+      ]
+    },
+    {
+      "look_id": "marcus-party",
+      "label": "Marcus · Party",
+      "categories": [
+        "party"
+      ],
+      "garments": [
+        "Velvet jacket",
+        "Trousers"
+      ]
+    },
+    {
+      "look_id": "marcus-street",
+      "label": "Marcus · Street",
+      "categories": [
+        "street"
+      ],
+      "garments": [
+        "Bomber jacket",
+        "T-shirt",
+        "Cargo trousers"
+      ]
+    }
+  ],
+  "VELL Utility": [
+    {
+      "look_id": "male-everyday",
+      "label": "VELL Utility · Everyday",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Polo shirt",
+        "Chinos"
+      ]
+    },
+    {
+      "look_id": "male-athletic",
+      "label": "VELL Utility · Athletic",
+      "categories": [
+        "athletic"
+      ],
+      "garments": [
+        "Athletic top",
+        "Joggers"
+      ]
+    },
+    {
+      "look_id": "male-sleep",
+      "label": "VELL Utility · Sleep",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Pajama top",
+        "Pajama trousers"
+      ]
+    },
+    {
+      "look_id": "male-formal",
+      "label": "VELL Utility · Formal",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Suit jacket",
+        "Suit trousers"
+      ]
+    },
+    {
+      "look_id": "male-party",
+      "label": "VELL Utility · Party",
+      "categories": [
+        "party"
+      ],
+      "garments": [
+        "Velvet jacket",
+        "Trousers"
+      ]
+    },
+    {
+      "look_id": "male-street",
+      "label": "VELL Utility · Street",
+      "categories": [
+        "street"
+      ],
+      "garments": [
+        "Bomber jacket",
+        "T-shirt",
+        "Cargo trousers"
+      ]
+    }
+  ],
+  "Linh": [
+    {
+      "look_id": "linh-everyday",
+      "label": "Linh · Everyday",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Cardigan",
+        "T-shirt",
+        "Jeans"
+      ]
+    },
+    {
+      "look_id": "linh-athletic",
+      "label": "Linh · Athletic",
+      "categories": [
+        "athletic"
+      ],
+      "garments": [
+        "Athletic top",
+        "Joggers"
+      ]
+    },
+    {
+      "look_id": "linh-sleep",
+      "label": "Linh · Sleep",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Pajama top",
+        "Pajama trousers"
+      ]
+    },
+    {
+      "look_id": "linh-formal",
+      "label": "Linh · Formal",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Suit jacket",
+        "Suit trousers"
+      ]
+    },
+    {
+      "look_id": "linh-party",
+      "label": "Linh · Party",
+      "categories": [
+        "party"
+      ],
+      "garments": [
+        "Party dress"
+      ]
+    },
+    {
+      "look_id": "linh-street",
+      "label": "Linh · Street",
+      "categories": [
+        "street"
+      ],
+      "garments": [
+        "Bomber jacket",
+        "T-shirt",
+        "Cargo trousers"
+      ]
+    }
+  ],
+  "Amara": [
+    {
+      "look_id": "amara-everyday",
+      "label": "Amara · Everyday",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Cardigan",
+        "T-shirt",
+        "Jeans"
+      ]
+    },
+    {
+      "look_id": "amara-athletic",
+      "label": "Amara · Athletic",
+      "categories": [
+        "athletic"
+      ],
+      "garments": [
+        "Athletic top",
+        "Joggers"
+      ]
+    },
+    {
+      "look_id": "amara-sleep",
+      "label": "Amara · Sleep",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Pajama top",
+        "Pajama trousers"
+      ]
+    },
+    {
+      "look_id": "amara-formal",
+      "label": "Amara · Formal",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Suit jacket",
+        "Suit trousers"
+      ]
+    },
+    {
+      "look_id": "amara-party",
+      "label": "Amara · Party",
+      "categories": [
+        "party"
+      ],
+      "garments": [
+        "Party dress"
+      ]
+    },
+    {
+      "look_id": "amara-street",
+      "label": "Amara · Street",
+      "categories": [
+        "street"
+      ],
+      "garments": [
+        "Bomber jacket",
+        "T-shirt",
+        "Cargo trousers"
+      ]
+    }
+  ],
+  "Sofia": [
+    {
+      "look_id": "sofia-everyday",
+      "label": "Sofia · Everyday",
+      "categories": [
+        "everyday"
+      ],
+      "garments": [
+        "Cardigan",
+        "T-shirt",
+        "Jeans"
+      ]
+    },
+    {
+      "look_id": "sofia-athletic",
+      "label": "Sofia · Athletic",
+      "categories": [
+        "athletic"
+      ],
+      "garments": [
+        "Athletic top",
+        "Joggers"
+      ]
+    },
+    {
+      "look_id": "sofia-sleep",
+      "label": "Sofia · Sleep",
+      "categories": [
+        "sleep"
+      ],
+      "garments": [
+        "Pajama top",
+        "Pajama trousers"
+      ]
+    },
+    {
+      "look_id": "sofia-formal",
+      "label": "Sofia · Formal",
+      "categories": [
+        "formal"
+      ],
+      "garments": [
+        "Suit jacket",
+        "Suit trousers"
+      ]
+    },
+    {
+      "look_id": "sofia-party",
+      "label": "Sofia · Party",
+      "categories": [
+        "party"
+      ],
+      "garments": [
+        "Party dress"
+      ]
+    },
+    {
+      "look_id": "sofia-street",
+      "label": "Sofia · Street",
+      "categories": [
+        "street"
+      ],
+      "garments": [
+        "Bomber jacket",
+        "T-shirt",
+        "Cargo trousers"
+      ]
+    }
+  ]
+}

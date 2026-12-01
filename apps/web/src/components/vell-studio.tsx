@@ -9,6 +9,7 @@ import {
   Dice5,
   Grid2X2,
   Heart,
+  Images,
   Menu,
   Moon,
   MoreHorizontal,
@@ -32,11 +33,18 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, useId, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { api, idempotency, json } from "@/lib/api";
 import type { Product } from "@/lib/types";
 import { useToast, useUser } from "./providers";
 import { illustrativeShopping, type ShoppingTarget } from "@/lib/vell-shopping";
+import {
+  rosterEverydayGarments,
+  rosterShoppingTargets,
+} from "@/lib/vell-roster-shopping";
 import { VellShoppingOverlay } from "./vell-shopping-overlay";
+import { VellAIAssistant } from "./vell/assistant/VellAIAssistant";
+import type { ConversationMemory } from "./vell/assistant/conversation-client";
 
 type Category = {
   id: string;
@@ -58,8 +66,18 @@ type Model = {
   model_id: string;
   name: string;
   presentation: string;
+  display_age: number | null;
+  height_cm?: number | null;
+  weight_kg?: number | null;
   full_body_image_url: string;
   portrait_url: string;
+  wardrobe_looks?: {
+    id: string;
+    label: string;
+    image_url: string;
+    categories: string[];
+    garments: string[];
+  }[];
 };
 type Session = {
   session_id: string;
@@ -267,11 +285,54 @@ const extraLooks: DemoLook[] = Object.entries(modelSlugs).flatMap(
       items: [],
     })),
 );
-const allLooks = [...hanLooks, ...extraLooks];
 const message = (cause: unknown) =>
   cause instanceof Error
     ? cause.message
     : "Không thể hoàn tất yêu cầu. Vui lòng thử lại.";
+
+const studioBackdrops = [
+  {
+    id: "fashion",
+    name: "Studio thời trang",
+    image: "/images/vell-fashion-studio-v2.png",
+  },
+  { id: "skyline", name: "Studio cửa kính", image: "/images/vell-studio.png" },
+  {
+    id: "editorial",
+    name: "Studio editorial",
+    image: "/images/vell-studio-editorial.webp",
+  },
+  { id: "runway", name: "Sàn diễn", image: "/images/vell-studio-runway.webp" },
+] as const;
+const venueBackdrops = [
+  {
+    id: "party",
+    name: "Party · Cocktail lounge",
+    image: "/images/vell-backdrop-party.webp",
+  },
+  {
+    id: "event",
+    name: "Event · Sảnh gala",
+    image: "/images/vell-backdrop-event.webp",
+  },
+  {
+    id: "cafe",
+    name: "Café · Espresso bar",
+    image: "/images/vell-backdrop-cafe.webp",
+  },
+  {
+    id: "street",
+    name: "Street · Phố thời trang",
+    image: "/images/vell-backdrop-street.webp",
+  },
+] as const;
+const backdropGroups = [
+  { name: "Địa điểm", entries: venueBackdrops },
+  { name: "Studio", entries: studioBackdrops },
+] as const;
+const allBackdrops = [...venueBackdrops, ...studioBackdrops];
+const backdropStorageKey = "vell-studio-backdrop";
+type StudioBackdrop = (typeof allBackdrops)[number];
 
 export function VellStudio() {
   const toast = useToast();
@@ -280,15 +341,51 @@ export function VellStudio() {
   const [selection, setSelection] = useState("street");
   const [mode, setMode] = useState<"demo" | "live">("demo");
   const [filter, setFilter] = useState("Cool Studio");
-  const [realism, setRealism] = useState(75);
+  const [backdrop, setBackdrop] = useState<StudioBackdrop>(studioBackdrops[0]);
+  const [previousBackdrop, setPreviousBackdrop] =
+    useState<StudioBackdrop | null>(null);
   const [zoom, setZoom] = useState(100);
 
   const stageRef = useRef<HTMLElement>(null);
+  const redoLabelRef = useRef<HTMLSpanElement>(null);
+  const backdropButtonRef = useRef<HTMLButtonElement>(null);
 
   const [, setSection] = useState("Outfits");
   const [panel, setPanel] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState(false);
   const [models, setModels] = useState<Model[]>([]);
+  const rosterLooks: DemoLook[] = models
+    .filter((entry) =>
+      entry.full_body_image_url.startsWith(
+        "/media/uploads/vell-models/asian-roster/",
+      ),
+    )
+    .flatMap((entry) => [
+      {
+        id: `model-${entry.model_id}`,
+        title: "Everyday studio look",
+        modelName: entry.name,
+        image: entry.full_body_image_url,
+        categories: ["everyday"],
+        items: rosterEverydayGarments(
+          entry.presentation,
+          entry.display_age,
+        ).map((name) => ({ name, group: "" })),
+      },
+      ...(entry.wardrobe_looks ?? []).map((look) => ({
+        id: look.id,
+        title: look.label,
+        modelName: entry.name,
+        image: look.image_url,
+        categories: look.categories,
+        items: look.garments.map((name) => ({ name, group: "" })),
+      })),
+    ]);
+  const allLooks = [...hanLooks, ...extraLooks, ...rosterLooks];
+  const [modelsStatus, setModelsStatus] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
+  const [modelsAttempt, setModelsAttempt] = useState(0);
   const [model, setModel] = useState<Model | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [outfits, setOutfits] = useState<Outfit[]>([]);
@@ -302,18 +399,26 @@ export function VellStudio() {
   const [serverSaved, setServerSaved] = useState<
     { saved_look_id: string; name: string; result_id: string }[]
   >([]);
+  const [savedOutfits, setSavedOutfits] = useState<
+    {
+      saved_outfit_id: string;
+      name: string;
+      model_id: string;
+      reference: { id: string; source: "catalog" | "illustrative" };
+    }[]
+  >([]);
   const [bag, setBag] = useState<
     { id: string; product: Product & { verification_status: string } }[]
   >([]);
   const [history, setHistory] = useState<History[]>([]);
   const [future, setFuture] = useState<History[]>([]);
   const requestVersion = useRef(0);
+  const restoredView = useRef<string | null>(null);
   const looks =
     model && model.name !== "Han Seo-yeon"
-      ? extraLooks.filter((look) => look.modelName === model.name)
+      ? allLooks.filter((look) => look.modelName === model.name)
       : hanLooks;
-  const currentDemo =
-    allLooks.find((look) => look.id === selection) || looks[0];
+  const currentDemo = looks.find((look) => look.id === selection) || looks[0];
   const currentLive = outfits.find((outfit) => outfit.outfit_id === selection);
   const result =
     job?.status === "SUCCEEDED" &&
@@ -326,10 +431,53 @@ export function VellStudio() {
   );
   const shownImage =
     mode === "demo"
-      ? currentDemo.image
+      ? currentDemo?.image ||
+        model?.full_body_image_url ||
+        "/images/vell-model.png"
       : result?.views.find((view) => view.view === "FRONT")?.url ||
         model?.full_body_image_url ||
         "/images/vell-model.png";
+
+  useEffect(() => {
+    try {
+      const savedBackdrop = localStorage.getItem(backdropStorageKey);
+      const match = allBackdrops.find((entry) => entry.id === savedBackdrop);
+      if (match) setBackdrop(match);
+    } catch {
+      // The default backdrop remains available when browser storage is blocked.
+    }
+  }, []);
+  useEffect(() => {
+    if (!previousBackdrop) return;
+    const timer = window.setTimeout(() => setPreviousBackdrop(null), 1000);
+    return () => window.clearTimeout(timer);
+  }, [previousBackdrop, backdrop.id]);
+  useEffect(() => {
+    const stage = stageRef.current;
+    const label = redoLabelRef.current;
+    const redo = label?.closest("button");
+    if (!stage || !label || !redo) return;
+
+    const alignModel = () => {
+      const text = label.getBoundingClientRect();
+      const anchor = text.width ? text : redo.getBoundingClientRect();
+      const center = anchor.left + anchor.width / 2;
+      stage.style.setProperty(
+        "--vell-model-center",
+        `${center - stage.getBoundingClientRect().left}px`,
+      );
+    };
+    const observer = new ResizeObserver(alignModel);
+    observer.observe(stage);
+    observer.observe(redo);
+    observer.observe(label);
+    window.addEventListener("resize", alignModel);
+    alignModel();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", alignModel);
+    };
+  }, []);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -353,16 +501,30 @@ export function VellStudio() {
   }, []);
 
   useEffect(() => {
-    api<Model[]>("/vell/models")
+    const controller = new AbortController();
+    const timeout = AbortSignal.timeout(20000);
+    api<Model[]>("/vell/models", {
+      signal: AbortSignal.any([controller.signal, timeout]),
+    })
       .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data)) throw new Error("Invalid model list");
         setModels(data);
         setModel(
-          data.find((entry) => entry.name === "Han Seo-yeon") ||
+          (current) =>
+            data.find((entry) => entry.model_id === current?.model_id) ||
+            data.find((entry) => entry.name === "Han Seo-yeon") ||
             data[0] ||
             null,
         );
+        setModelsStatus("ready");
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setModelsStatus("error");
+      });
+    return () => controller.abort();
+  }, [modelsAttempt]);
+  useEffect(() => {
     try {
       const stored = JSON.parse(
         localStorage.getItem("vell-demo-library") || "[]",
@@ -492,13 +654,19 @@ export function VellStudio() {
   }
   useEffect(() => {
     if (!user.data || !model) return;
+    if (restoredView.current === `${model.model_id}:${category}`) {
+      restoredView.current = null;
+      return;
+    }
+    restoredView.current = null;
     void loadLive(category);
     return () => {
       requestVersion.current++;
     };
   }, [user.data?.id, model?.model_id, category]);
   async function generate() {
-    if (!currentLive || !consent || busy) return;
+    if (!currentLive || !consent || busy)
+      return { status: "blocked", code: "TRY_ON_NOT_READY" };
     setBusy(true);
     setError("");
     setJob(null);
@@ -527,8 +695,15 @@ export function VellStudio() {
         })
       ).data;
       setJob(submitted);
+      return {
+        status: "submitted",
+        job_id: submitted.id,
+        message:
+          "Request submitted; generation and review are pending. This is not a completed result.",
+      };
     } catch (cause) {
       setError(message(cause));
+      return { status: "error", message: message(cause) };
     } finally {
       setBusy(false);
     }
@@ -566,6 +741,9 @@ export function VellStudio() {
         setServerSaved(
           (await api<typeof serverSaved>("/vell/saved-looks")).data,
         );
+        setSavedOutfits(
+          (await api<typeof savedOutfits>("/vell/saved-outfits")).data,
+        );
       } catch (cause) {
         setError(message(cause));
       }
@@ -599,6 +777,27 @@ export function VellStudio() {
       setError(message(cause));
     }
   }
+  async function restoreSavedOutfit(id: string) {
+    try {
+      const data = (
+        await api<{
+          model: Model;
+          reference: { id: string; source: "catalog" | "illustrative" };
+          outfit: Outfit | null;
+        }>(`/vell/saved-outfits/${id}`)
+      ).data;
+      chooseModel(data.model);
+      setCategory("all");
+      if (data.reference.source === "catalog" && data.outfit) {
+        setOutfits([data.outfit]);
+        setMode("live");
+      }
+      setSelection(data.reference.id);
+      setPanel(null);
+    } catch (cause) {
+      setError(message(cause));
+    }
+  }
   function randomize() {
     const entries = mode === "demo" ? visible : outfits;
     if (!entries.length) return;
@@ -608,6 +807,74 @@ export function VellStudio() {
       setSelection(chosen.outfit_id);
       setJob(null);
     }
+  }
+  async function applyConversationMemory(
+    saved: ConversationMemory,
+    suppliedOutfit?: unknown,
+  ) {
+    const nextModel = models.find(
+      (entry) => entry.model_id === saved.selected_model_id,
+    );
+    if (!nextModel) throw new Error("Người mẫu của phiên không còn khả dụng.");
+    requestVersion.current++;
+    const ref = saved.selected_reference;
+    if (
+      ref?.source === "illustrative" &&
+      !allLooks.some(
+        (look) =>
+          look.id === ref.id &&
+          (look.modelName || "Han Seo-yeon") === nextModel.name,
+      )
+    )
+      throw new Error("Bộ trang phục không thuộc người mẫu đã chọn.");
+    const loaded: Outfit[] = [];
+    for (const entry of saved.recommended_outfits.filter(
+      (entry) => entry.source === "catalog",
+    )) {
+      const cached = outfits.find((outfit) => outfit.outfit_id === entry.id);
+      const supplied = suppliedOutfit as Outfit | undefined;
+      loaded.push(
+        supplied?.outfit_id === entry.id
+          ? supplied
+          : cached || (await api<Outfit>(`/vell/outfits/${entry.id}`)).data,
+      );
+    }
+    if (
+      ref?.source === "catalog" &&
+      !loaded.some((outfit) => outfit.outfit_id === ref.id)
+    )
+      loaded.push((await api<Outfit>(`/vell/outfits/${ref.id}`)).data);
+    const restoredJob = saved.current_try_on_job_id
+      ? (await api<Job>(`/vell/try-ons/${saved.current_try_on_job_id}`)).data
+      : null;
+    restoredView.current = `${saved.selected_model_id}:${saved.conversation_state.view_category || category}`;
+    flushSync(() => {
+      setModel(nextModel);
+      setSession({
+        session_id: saved.studio_session_id,
+        model_id: saved.selected_model_id,
+        version: saved.studio_version,
+        outfit_id: ref?.source === "catalog" ? ref.id : null,
+      });
+      if (loaded.length) setOutfits(loaded);
+      if (ref) {
+        setMode(ref.source === "catalog" ? "live" : "demo");
+        setSelection(ref.id);
+      } else {
+        setMode("demo");
+        setOutfits([]);
+        setCategory("all");
+        setSelection(
+          nextModel.name === "Han Seo-yeon"
+            ? "street"
+            : allLooks.find((look) => look.modelName === nextModel.name)?.id ||
+                "street",
+        );
+      }
+      if (saved.conversation_state.view_category)
+        setCategory(saved.conversation_state.view_category);
+      setJob(restoredJob);
+    });
   }
   function chooseModel(next: Model) {
     requestVersion.current++;
@@ -619,7 +886,8 @@ export function VellStudio() {
     setSelection(
       next.name === "Han Seo-yeon"
         ? "street"
-        : `${modelSlugs[next.name]}-everyday`,
+        : rosterLooks.find((look) => look.modelName === next.name)?.id ||
+            `${modelSlugs[next.name]}-everyday`,
     );
     setCategory("all");
     setHistory([]);
@@ -636,19 +904,43 @@ export function VellStudio() {
       region.polygon.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1),
   );
   return (
-    <div
-      className="vell-shell"
-      style={{ "--vell-realism": realism / 100 } as CSSProperties}
-    >
-      <div className="vell-backdrop" data-filter={filter} />
-      <header className="vell-header">
-        <div className="vell-brand">
-          <Link href="/" aria-label="Về trang chủ" className="vell-logo">
-            VELL
-          </Link>
-          <span>CREATE A VELL</span>
+    <div className="vell-shell">
+      <div
+        className="vell-backdrop"
+        data-filter={filter}
+        data-backdrop={backdrop.id}
+      >
+        {previousBackdrop && (
+          <div
+            key={`prev-${previousBackdrop.id}`}
+            className="vell-backdrop-layer vell-backdrop-previous"
+          >
+            <img
+              className="vell-backdrop-img"
+              src={previousBackdrop.image}
+              alt=""
+            />
+          </div>
+        )}
+        <div
+          key={backdrop.id}
+          className={`vell-backdrop-layer vell-backdrop-current${previousBackdrop ? " vell-backdrop-enter" : ""}`}
+        >
+          <img className="vell-backdrop-img" src={backdrop.image} alt="" />
         </div>
+        {previousBackdrop && (
+          <div
+            key={`sweep-${backdrop.id}`}
+            className="vell-backdrop-sweep"
+            aria-hidden="true"
+          />
+        )}
+      </div>
+      <header className="vell-header">
         <div className="vell-header-actions">
+          <Link href="/vell/fitting-room" aria-label="Fitting room" title="Fitting room">
+            <Shirt size={20} />
+          </Link>
           <Link href="/catalog" aria-label="Mở cửa hàng">
             <ShoppingCart size={20} />
           </Link>
@@ -667,6 +959,16 @@ export function VellStudio() {
           <button aria-label="Tùy chọn" onClick={() => void openPanel("Menu")}>
             <MoreHorizontal size={22} />
           </button>
+          <button
+            ref={backdropButtonRef}
+            type="button"
+            aria-label="Đổi phông nền"
+            aria-haspopup="dialog"
+            title="Đổi phông nền"
+            onClick={() => setPanel("Phông nền")}
+          >
+            <Images size={20} />
+          </button>
         </div>
       </header>
       <div className="vell-profile glass">
@@ -674,7 +976,7 @@ export function VellStudio() {
         <div>
           <strong>
             {mode === "demo"
-              ? currentDemo.modelName || "Han Seo-yeon"
+              ? model?.name || "Han Seo-yeon"
               : model?.name || "VELL model"}{" "}
             <button
               className="vell-edit"
@@ -685,20 +987,97 @@ export function VellStudio() {
             </button>
           </strong>
           <small>
-            {mode === "demo" && !currentDemo.modelName ? (
+            {mode === "demo" && currentDemo && !currentDemo.modelName ? (
               <>
                 23 &nbsp;|&nbsp; Seoul, KR &nbsp;|&nbsp; <Cloud size={15} />{" "}
                 14°C
               </>
+            ) : model?.display_age ? (
+              `${model.display_age} tuổi · Người mẫu minh họa`
             ) : (
               "Người mẫu minh họa"
             )}
+          </small>
+          <small>
+            Height:{" "}
+            {model?.height_cm ? `${model.height_cm} cm` : "Not specified"}
+            {" · "}Weight:{" "}
+            {model?.weight_kg ? `${model.weight_kg} kg` : "Not specified"}
           </small>
         </div>
         <button aria-label="Xáo trộn outfit" onClick={randomize}>
           <Dice5 size={17} />
         </button>
       </div>
+      <VellAIAssistant
+        outfitKey={`${mode}:${selection}`}
+        bridge={{
+          memoryReady: !!model,
+          setExternalProcessingConsent: setConsent,
+          memoryView: () => {
+            if (!model)
+              throw new Error(
+                "Hãy chờ danh sách người mẫu tải xong rồi thử lại.",
+              );
+            return {
+              model_id: model.model_id,
+              view_category: category,
+              recommended_outfits:
+                mode === "demo"
+                  ? visible.map((look) => ({
+                      id: look.id,
+                      source: "illustrative" as const,
+                    }))
+                  : outfits.map((outfit) => ({
+                      id: outfit.outfit_id,
+                      source: "catalog" as const,
+                    })),
+              selected_reference:
+                mode === "demo" && currentDemo
+                  ? { id: currentDemo.id, source: "illustrative" as const }
+                  : currentLive
+                    ? { id: currentLive.outfit_id, source: "catalog" as const }
+                    : undefined,
+            };
+          },
+          applyMemory: applyConversationMemory,
+          context: () => ({
+            model_name: model?.name || null,
+            selection_type: mode === "demo" ? "illustrative" : "catalog",
+            outfit_id: mode === "live" ? currentLive?.outfit_id || null : null,
+            try_on_ready:
+              !!user.data &&
+              mode === "live" &&
+              !!currentLive &&
+              consent &&
+              !busy,
+            external_processing_consent: consent,
+            signed_in: !!user.data,
+            generation_status: job?.status || null,
+            catalog_prices_verified: false,
+          }),
+          requestTryOn: async () => {
+            if (!user.data)
+              return { status: "blocked", code: "LOGIN_REQUIRED" };
+            if (mode !== "live" || !currentLive)
+              return {
+                status: "blocked",
+                code: "SELECT_REAL_OUTFIT",
+                message:
+                  "Select a complete catalog outfit first. Illustrative and spoken concepts cannot be sent as real garments.",
+              };
+            if (!consent)
+              return {
+                status: "blocked",
+                code: "CONSENT_REQUIRED",
+                message:
+                  "Enable external image processing consent in the studio first.",
+              };
+            if (busy) return { status: "blocked", code: "STUDIO_BUSY" };
+            return generate();
+          },
+        }}
+      />
       <section ref={stageRef} className="vell-stage" aria-label="Avatar stage">
         <div
           className={`vell-model ${result ? "generated" : ""}`}
@@ -708,14 +1087,22 @@ export function VellStudio() {
             src={shownImage}
             alt={
               mode === "demo"
-                ? `Ảnh minh họa ${currentDemo.title}`
+                ? `Ảnh minh họa ${currentDemo?.title || model?.name}`
                 : result
                   ? "Ảnh AI đang chờ kiểm duyệt"
                   : "Người mẫu VELL"
             }
             shoppingTargets={
-              mode === "demo"
-                ? illustrativeShopping[currentDemo.id] || []
+              mode === "demo" && currentDemo
+                ? rosterLooks.includes(currentDemo)
+                  ? rosterShoppingTargets(
+                      currentDemo.id,
+                      currentDemo.items.map(({ name }) => name),
+                      currentDemo.categories,
+                      model?.presentation,
+                      model?.display_age,
+                    )
+                  : illustrativeShopping[currentDemo.id] || []
                 : [...validRegions]
                     .sort((a, b) => a.layer_priority - b.layer_priority)
                     .map((region) => ({
@@ -839,6 +1226,11 @@ export function VellStudio() {
               className={`vell-outfit-card ${selection === look.id ? "active" : ""}`}
               onClick={() => selectDemo(look.id)}
               aria-label={`Xem ${look.title}`}
+              title={
+                look.items.length
+                  ? look.items.map(({ name }) => name).join(" · ")
+                  : undefined
+              }
               aria-pressed={selection === look.id}
             >
               <img src={look.image} alt="" />
@@ -878,26 +1270,12 @@ export function VellStudio() {
       </div>
       <footer className="vell-toolbar">
         <div className="vell-toolbar-bottom">
-          <div className="vell-realism glass">
-            <div>
-              Realism <span>{realism}%</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={realism}
-              onChange={(event) => setRealism(Number(event.target.value))}
-              aria-label="Realism"
-              title="Điều chỉnh độ nét, tương phản và màu sắc hiển thị; không tạo lại ảnh AI"
-            />
-          </div>
           <div className="vell-actions glass">
             <button onClick={() => traverse("undo")} disabled={!history.length}>
               <Undo2 size={18} /> Undo
             </button>
             <button onClick={() => traverse("redo")} disabled={!future.length}>
-              <Redo2 size={18} /> Redo
+              <Redo2 size={18} /> <span ref={redoLabelRef}>Redo</span>
             </button>
             <button
               onClick={() => {
@@ -914,7 +1292,6 @@ export function VellStudio() {
                 setHistory([]);
                 setFuture([]);
                 setFilter("Cool Studio");
-                setRealism(75);
                 setConsent(false);
                 setMobilePanel(false);
                 setSection("Outfits");
@@ -943,21 +1320,69 @@ export function VellStudio() {
       {panel && (
         <div className="vell-dialog-backdrop" onClick={() => setPanel(null)}>
           <section
-            className="vell-dialog glass"
+            className={`vell-dialog glass${panel === "Phông nền" ? " vell-backdrop-dialog" : ""}`}
             role="dialog"
             aria-modal="true"
             aria-label={panel}
             onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (panel === "Phông nền" && event.key === "Escape") {
+                setPanel(null);
+                backdropButtonRef.current?.focus();
+              }
+            }}
           >
             <button
               className="vell-dialog-close"
-              onClick={() => setPanel(null)}
+              onClick={() => {
+                setPanel(null);
+                if (panel === "Phông nền") backdropButtonRef.current?.focus();
+              }}
               aria-label="Đóng"
             >
               <X size={20} />
             </button>
             <h2>{panel}</h2>
-            {panel === "Library" ? (
+            {panel === "Phông nền" ? (
+              <div className="vell-backdrop-groups">
+                {backdropGroups.map((group) => (
+                  <section key={group.name} aria-label={group.name}>
+                    <h3>{group.name}</h3>
+                    <div className="vell-backdrop-picker">
+                      {group.entries.map((entry) => (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          aria-pressed={backdrop.id === entry.id}
+                          onClick={() => {
+                            if (entry.id !== backdrop.id) {
+                              setPreviousBackdrop(backdrop);
+                              setBackdrop(entry);
+                            }
+                            try {
+                              localStorage.setItem(
+                                backdropStorageKey,
+                                entry.id,
+                              );
+                            } catch {
+                              // The selected backdrop still works for this visit.
+                            }
+                            setPanel(null);
+                            backdropButtonRef.current?.focus();
+                          }}
+                        >
+                          <img src={entry.image} alt="" />
+                          <span>
+                            {entry.name}
+                            {backdrop.id === entry.id && <Check size={15} />}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : panel === "Library" ? (
               <>
                 <p>Ảnh minh họa lưu trên thiết bị này</p>
                 <div className="vell-library">
@@ -1010,6 +1435,48 @@ export function VellStudio() {
                 </div>
                 {user.data && (
                   <>
+                    <h3>Outfit đã lưu bằng trợ lý</h3>
+                    {savedOutfits.length ? (
+                      savedOutfits.map((entry) => (
+                        <div
+                          key={entry.saved_outfit_id}
+                          className="vell-saved-row"
+                        >
+                          <button
+                            onClick={() =>
+                              void restoreSavedOutfit(entry.saved_outfit_id)
+                            }
+                          >
+                            {entry.name} ·{" "}
+                            {entry.reference.source === "illustrative"
+                              ? "Minh họa"
+                              : "Catalog"}
+                          </button>
+                          <button
+                            onClick={() =>
+                              void api(
+                                `/vell/saved-outfits/${entry.saved_outfit_id}`,
+                                { method: "DELETE" },
+                              )
+                                .then(() =>
+                                  setSavedOutfits((current) =>
+                                    current.filter(
+                                      (item) =>
+                                        item.saved_outfit_id !==
+                                        entry.saved_outfit_id,
+                                    ),
+                                  ),
+                                )
+                                .catch((cause) => setError(message(cause)))
+                            }
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      ))
+                    ) : (
+                      <p>Chưa có outfit lưu bằng trợ lý.</p>
+                    )}
                     <h3>Ảnh mặc thử đã lưu</h3>
                     {serverSaved.length ? (
                       serverSaved.map((entry) => (
@@ -1061,9 +1528,9 @@ export function VellStudio() {
                   Chọn người mẫu có sẵn. Các tùy chỉnh khuôn mặt và tóc chưa
                   được hỗ trợ.
                 </p>
-                <div className="vell-model-picker">
-                  {models.length ? (
-                    models.map((entry) => (
+                {models.length ? (
+                  <div className="vell-model-picker">
+                    {models.map((entry) => (
                       <button
                         key={entry.model_id}
                         onClick={() => chooseModel(entry)}
@@ -1071,11 +1538,31 @@ export function VellStudio() {
                         <img src={entry.portrait_url} alt="" />
                         <span>{entry.name}</span>
                       </button>
-                    ))
-                  ) : (
-                    <p>Chưa tải được người mẫu từ máy chủ.</p>
-                  )}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="vell-model-state">
+                    <p role={modelsStatus === "error" ? "alert" : "status"}>
+                      {modelsStatus === "loading"
+                        ? "Đang tải danh sách người mẫu…"
+                        : modelsStatus === "error"
+                          ? "Không tải được danh sách người mẫu. Vui lòng thử lại."
+                          : "Studio chưa có người mẫu khả dụng."}
+                    </p>
+                    {modelsStatus !== "loading" && (
+                      <button
+                        type="button"
+                        className="vell-dialog-button"
+                        onClick={() => {
+                          setModelsStatus("loading");
+                          setModelsAttempt((attempt) => attempt + 1);
+                        }}
+                      >
+                        Tải lại danh sách
+                      </button>
+                    )}
+                  </div>
+                )}
               </>
             ) : panel === "Menu" ? (
               <div className="vell-dialog-links">

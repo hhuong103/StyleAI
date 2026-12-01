@@ -1,13 +1,281 @@
 import { expect, test } from "@playwright/test";
+import {
+  rosterEverydayGarments,
+  rosterShoppingTargets,
+} from "../src/lib/vell-roster-shopping";
+
+test("all roster Everyday garments have individual contours and product pages", async ({
+  request,
+}) => {
+  const response = await request.get("/api/v1/vell/models");
+  expect(response.ok()).toBe(true);
+  const { data } = await response.json();
+  const roster = data.filter((entry: { full_body_image_url: string }) =>
+    entry.full_body_image_url.includes("/asian-roster/"),
+  );
+  expect(roster).toHaveLength(20);
+  for (const entry of roster) {
+    const garments = rosterEverydayGarments(
+      entry.presentation,
+      entry.display_age,
+    );
+    const targets = rosterShoppingTargets(
+      `model-${entry.model_id}`,
+      garments,
+      ["everyday"],
+      entry.presentation,
+      entry.display_age,
+    );
+    expect(targets.length, entry.name).toBeGreaterThanOrEqual(3);
+    expect(targets).toHaveLength(garments.length);
+    for (const target of targets) {
+      expect(new URL(target.url).pathname).toMatch(
+        /\/(?:products\/|productpage\.)/,
+      );
+      expect(
+        target.polygons
+          .flat()
+          .every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1),
+      ).toBe(true);
+    }
+    expect(
+      targets.find((target) => target.name === "Closed-toe shoes")?.polygons,
+    ).toHaveLength(2);
+  }
+});
+
+test("all categorized roster garments expose bounded contours and headwear links", async ({
+  request,
+}) => {
+  const response = await request.get("/api/v1/vell/models");
+  expect(response.ok()).toBe(true);
+  const { data } = await response.json();
+  const roster = data.filter((entry: { full_body_image_url: string }) =>
+    entry.full_body_image_url.includes("/asian-roster/"),
+  );
+  let headwear = 0;
+  for (const model of roster) {
+    for (const look of model.wardrobe_looks) {
+      const targets = rosterShoppingTargets(
+        look.id,
+        look.garments,
+        look.categories,
+        model.presentation,
+        model.display_age,
+      );
+      expect(targets, `${model.name} · ${look.label}`).toHaveLength(
+        look.garments.length,
+      );
+      for (const target of targets) {
+        expect(() => new URL(target.url)).not.toThrow();
+        expect(target.polygons.length).toBeGreaterThan(0);
+        expect(
+          target.polygons
+            .flat()
+            .every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1),
+        ).toBe(true);
+        if (
+          /\b(cap|hat|beanie|visor|fedora|beret|headband)\b/i.test(target.name)
+        ) {
+          headwear++;
+          if (look.categories.includes("athletic")) {
+            expect(target.retailer).toBe("Nike");
+            expect(target.url).toMatch(/^https:\/\/www\.nike\.com\/w\?/);
+          } else {
+            expect(target.url).toMatch(
+              /^https:\/\/(?:www\.)?(?:gap|nike)\.com\//,
+            );
+          }
+          expect(target.polygons[0].length).toBeGreaterThanOrEqual(8);
+        }
+      }
+    }
+  }
+  expect(headwear).toBeGreaterThan(0);
+});
+
+test("Trang Le Athletic separates cap, leggings and paired shoes", () => {
+  const targets = rosterShoppingTargets(
+    "roster-female-32-athletic",
+    [
+      "berry running jacket",
+      "cream performance top",
+      "black training leggings",
+      "berry running shoes",
+      "white running cap",
+    ],
+    ["athletic"],
+    "FEMALE",
+    32,
+  );
+  const cap = targets.find((target) => target.name === "white running cap")!;
+  const leggings = targets.find(
+    (target) => target.name === "black training leggings",
+  )!;
+  const shoes = targets.find(
+    (target) => target.name === "berry running shoes",
+  )!;
+  expect(cap.url).toContain("nike.com/w?");
+  expect(cap.polygons[0].length).toBeGreaterThanOrEqual(8);
+  expect(leggings.polygons.flat().every(([, y]) => y <= 0.91)).toBe(true);
+  expect(shoes.polygons).toHaveLength(2);
+  expect(shoes.polygons.flat().every(([, y]) => y >= 0.9)).toBe(true);
+});
+
+test("special silhouettes use skirt, wide-leg and long outerwear contours", () => {
+  const party = rosterShoppingTargets(
+    "roster-female-32-party",
+    ["copper pleated midi skirt", "black velvet top"],
+    ["party"],
+    "FEMALE",
+    32,
+  );
+  const skirt = party.find((target) => /skirt/.test(target.name))!;
+  expect(
+    Math.max(...skirt.polygons.flat().map(([x]) => x)),
+  ).toBeGreaterThanOrEqual(0.7);
+  expect(Math.max(...skirt.polygons.flat().map(([, y]) => y))).toBeLessThan(
+    0.9,
+  );
+
+  const street = rosterShoppingTargets(
+    "roster-female-32-street",
+    ["wide-leg jeans", "hoodie"],
+    ["street"],
+    "FEMALE",
+    32,
+  );
+  const wide = street.find((target) => /wide-leg/.test(target.name))!;
+  expect(
+    Math.max(...wide.polygons.flat().map(([x]) => x)),
+  ).toBeGreaterThanOrEqual(0.68);
+
+  const sleep = rosterShoppingTargets(
+    "roster-female-32-sleep",
+    ["open robe", "drawstring lounge trousers"],
+    ["sleep"],
+    "FEMALE",
+    32,
+  );
+  const robe = sleep.find((target) => /robe/.test(target.name))!;
+  expect(
+    Math.max(...robe.polygons.flat().map(([, y]) => y)),
+  ).toBeGreaterThanOrEqual(0.8);
+});
+
+test("Trang Le cap hotspot opens its similar Nike search", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/vell");
+  await page.getByRole("button", { name: "Chọn người mẫu" }).click();
+  await page
+    .getByRole("dialog", { name: "Models" })
+    .getByRole("button", { name: /Trang Le/ })
+    .click();
+  await page.getByRole("button", { name: "Athletic", exact: true }).click();
+  await page.getByRole("button", { name: "Xem Berry sprint" }).click();
+  const shopping = page.getByLabel("Mua sắm trên trang phục");
+  const cap = shopping.getByRole("link", { name: /white running cap/ });
+  await expect(cap).toHaveAttribute("href", /nike\.com\/w\?/);
+  await expect(cap.locator("polygon")).toHaveCount(1);
+  await cap.locator(".vell-shopping-ring").hover();
+  await expect(page.getByRole("tooltip")).toContainText("white running cap");
+  await context.route("https://www.nike.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<h1>Nike test</h1>" }),
+  );
+  const popup = page.waitForEvent("popup");
+  await cap.locator(".vell-shopping-ring").click();
+  const retailer = await popup;
+  await expect(retailer).toHaveURL(/nike\.com\/w\?/);
+  await retailer.close();
+});
 
 test("the former Collection URL opens VELL", async ({ page }) => {
   await page.goto("/shop");
   await expect(page).toHaveURL(/\/vell$/);
+  await page.getByRole("button", { name: "Tùy chọn", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "Về trang chủ", exact: true }),
-  ).toBeVisible();
+    page.getByRole("link", { name: "Trang chủ", exact: true }),
+  ).toHaveAttribute("href", "/");
   await page.goto("/catalog");
   await expect(page.getByText("PRODUCT CATALOG")).toBeVisible();
+});
+
+test("Models can recover from a gateway error without reloading the studio", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/api/v1/vell/models", (route) => {
+    requests++;
+    return requests === 1
+      ? route.fulfill({
+          status: 502,
+          contentType: "text/html",
+          body: "<h1>Bad Gateway</h1>",
+        })
+      : route.continue();
+  });
+  await page.goto("/vell");
+  await page
+    .getByRole("button", { name: "Chọn người mẫu", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Models" });
+  await expect(dialog.getByRole("alert")).toContainText("Không tải được");
+  await dialog.getByRole("button", { name: "Tải lại danh sách" }).click();
+  await dialog.getByRole("button", { name: "Alex", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".vell-profile strong")).toContainText("Alex");
+  expect(requests).toBe(2);
+});
+
+test("VELL switches between studio backdrops and restores the selection", async ({
+  page,
+}) => {
+  await page.goto("/vell");
+  const picker = page.getByRole("button", { name: "Đổi phông nền" });
+  const dialog = page.getByRole("dialog", { name: "Phông nền" });
+  const backdrop = page.locator(".vell-backdrop");
+  await expect(backdrop).toHaveAttribute("data-backdrop", "fashion");
+  await picker.click();
+  await expect(
+    dialog.getByRole("button", { name: "Studio thời trang" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  for (const image of await dialog.locator("img").all()) {
+    await expect
+      .poll(() =>
+        image.evaluate((node) => (node as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(0);
+  }
+  await dialog.getByRole("button", { name: "Studio cửa kính" }).click();
+  await expect(backdrop).toHaveCSS("background-image", /vell-studio\.png/);
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(backdrop).toHaveAttribute("data-backdrop", "skyline");
+  await picker.click();
+  await dialog.getByRole("button", { name: "Sàn diễn" }).click();
+  await expect(backdrop).toHaveCSS(
+    "background-image",
+    /vell-studio-runway\.webp/,
+  );
+  for (const [label, id] of [
+    ["Party", "party"],
+    ["Event", "event"],
+    ["Café", "cafe"],
+    ["Street", "street"],
+  ]) {
+    await picker.click();
+    await dialog
+      .getByRole("button", { name: new RegExp(`^${label} ·`) })
+      .click();
+    await expect(backdrop).toHaveCSS(
+      "background-image",
+      new RegExp(`vell-backdrop-${id}\\.webp`),
+    );
+  }
+  await page.reload();
+  await expect(backdrop).toHaveAttribute("data-backdrop", "street");
 });
 
 test("VELL shows eight illustrative looks with the compact controls", async ({
@@ -59,7 +327,7 @@ test("demo outfits restore their own similar shopping links", async ({
   await expect(
     page.getByRole("img", { name: /Ảnh minh họa City denim/ }),
   ).toBeVisible();
-  await expect(page.locator(".vell-regions a")).toHaveCount(2);
+  await expect(page.locator(".vell-regions a")).toHaveCount(3);
   await expect(page.locator(".vell-regions a").first()).toHaveAttribute(
     "aria-label",
     /tương tự/,
@@ -86,7 +354,7 @@ test("male presets can be selected in the studio", async ({ page }) => {
   await page
     .getByRole("button", { name: "Chọn người mẫu", exact: true })
     .click();
-  await expect(page.locator(".vell-model-picker button")).toHaveCount(8);
+  await expect(page.locator(".vell-model-picker button")).toHaveCount(28);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Marcus", exact: true })
@@ -154,11 +422,9 @@ test("outfit reveal and camera distance controls work", async ({
   );
 });
 
-test("lighting presets and realism affect the studio preview", async ({
+test("Studio preserves full image detail without a Realism slider", async ({
   page,
-  isMobile,
 }) => {
-  test.skip(isMobile, "Realism panel is desktop-only");
   await page.goto("/vell");
   const backdrop = page.locator(".vell-backdrop");
   const cool = await backdrop.evaluate(
@@ -168,19 +434,11 @@ test("lighting presets and realism affect the studio preview", async ({
   await page.getByRole("option", { name: /Warm Studio/ }).click();
   await expect(backdrop).toHaveAttribute("data-filter", "Warm Studio");
   await expect(backdrop).not.toHaveCSS("filter", cool);
-  const avatar = page.locator(".vell-avatar-current");
-  const original = await avatar.getAttribute("src");
-  const realism = page.getByRole("slider", { name: "Realism", exact: true });
-  await realism.focus();
-  await realism.press("Home");
-  await expect(realism).toHaveValue("0");
-  const soft = await avatar.evaluate(
-    (element) => getComputedStyle(element).filter,
-  );
-  await realism.press("End");
-  await expect(realism).toHaveValue("100");
-  await expect(avatar).not.toHaveCSS("filter", soft);
-  await expect(avatar).toHaveAttribute("src", original!);
+  await expect(page.getByRole("slider", { name: "Realism" })).toHaveCount(0);
+  const model = page.locator(".vell-model img").first();
+  await expect(model).toHaveCSS("filter", /^drop-shadow\(/);
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(model).toHaveCSS("filter", /^drop-shadow\(/);
   await expect(
     page.getByText("Ảnh sản phẩm giữ màu gốc", { exact: true }),
   ).toHaveCount(0);
@@ -223,6 +481,11 @@ test("shopping suggestions cover all outfits without claiming exact product iden
   expect(Object.keys(illustrativeShopping)).toHaveLength(50);
   for (const targets of Object.values(illustrativeShopping)) {
     expect(targets.length).toBeGreaterThan(0);
+    const footwear = targets.filter((target) =>
+      target.id.endsWith("-footwear"),
+    );
+    expect(footwear).toHaveLength(1);
+    expect(footwear[0].polygons).toHaveLength(2);
     for (const target of targets) {
       expect(target.match).toBe("SIMILAR");
       expect(safeShoppingUrl(target.url)).toBe(true);
@@ -312,7 +575,7 @@ test("garment hotspots show similarity and open the specific product in a new ta
     .getByRole("dialog")
     .getByRole("button", { name: "Marcus", exact: true })
     .click();
-  await expect(page.locator(".vell-regions a")).toHaveCount(2);
+  await expect(page.locator(".vell-regions a")).toHaveCount(3);
 });
 
 test("shopping hotspots stay hidden while an outfit image is loading", async ({
@@ -320,7 +583,7 @@ test("shopping hotspots stay hidden while an outfit image is loading", async ({
   isMobile,
 }) => {
   await page.goto("/vell");
-  await expect(page.locator(".vell-regions a")).toHaveCount(3);
+  await expect(page.locator(".vell-regions a")).toHaveCount(4);
   // A failed replacement must never leave the next outfit's links on the old image.
   await page.route("**/images/vell-outfits/denim.png", (route) =>
     route.abort(),
@@ -329,7 +592,127 @@ test("shopping hotspots stay hidden while an outfit image is loading", async ({
   await page.getByRole("button", { name: "Xem City denim" }).click();
   await expect(page.locator(".vell-regions a")).toHaveCount(0);
   await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(page.locator(".vell-regions a")).toHaveCount(3);
+  await expect(page.locator(".vell-regions a")).toHaveCount(4);
+});
+
+test("Asian roster models switch between illustrated outfits", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/vell");
+  await page
+    .getByRole("button", { name: "Chọn người mẫu", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Mai Pham/ })
+    .click();
+  const everydayShopping = page.getByLabel("Mua sắm trên trang phục");
+  await expect(
+    everydayShopping.getByRole("link", { name: /Ivory shirt/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www2.hm.com/en_us/productpage.1253187003.html",
+  );
+  await expect(
+    everydayShopping.getByRole("link", { name: /Charcoal trousers/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www2.hm.com/en_gb/productpage.1357269005.html",
+  );
+  const pumps = everydayShopping.getByRole("link", {
+    name: /Closed-toe shoes/,
+  });
+  await expect(pumps).toHaveAttribute(
+    "href",
+    "https://www.aldoshoes.com/products/stessy2-0-black",
+  );
+  await expect(pumps.locator("polygon")).toHaveCount(2);
+  if (isMobile) await page.getByRole("button", { name: /Outfits 6/ }).click();
+  await expect(page.locator(".vell-outfit-card")).toHaveCount(6);
+  await page.getByRole("button", { name: "Formal", exact: true }).click();
+  const formal = page.getByRole("button", { name: "Xem Ink and pearl" });
+  await expect(formal).toHaveAttribute("title", /pearl silk blouse/);
+  await formal.click();
+  await expect(page.locator(".vell-avatar-current")).toHaveAttribute(
+    "src",
+    /female-25-formal\.png$/,
+  );
+  if (isMobile) await page.getByRole("button", { name: /Outfits 1/ }).click();
+  await page.getByRole("button", { name: "Street", exact: true }).click();
+  await page.getByRole("button", { name: "Xem Cherry denim" }).click();
+  await expect(page.locator(".vell-avatar-current")).toHaveAttribute(
+    "src",
+    /female-25-street\.png$/,
+  );
+  await expect(page.getByText("Mua theo outfit")).toHaveCount(0);
+  const shopping = page.getByLabel("Mua sắm trên trang phục");
+  await expect(shopping.getByRole("link")).toHaveCount(5);
+  await expect(
+    shopping.getByRole("link", { name: /cream sneakers/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.aldoshoes.com/collections/womens-sneakers",
+  );
+  await expect(
+    shopping.getByRole("link", { name: /wide-leg jeans/ }),
+  ).toHaveAttribute(
+    "href",
+    /https:\/\/www\.gap\.com\/browse\/search\.do\?searchText=/,
+  );
+  const jeans = shopping.getByRole("link", { name: /wide-leg jeans/ });
+  if (isMobile) await jeans.focus();
+  else await jeans.locator(".vell-shopping-ring").hover();
+  await expect(page.getByRole("tooltip")).toContainText("TƯƠNG TỰ");
+  await expect(page.getByRole("tooltip")).toContainText("dark wide-leg jeans");
+  await page.context().route("https://www.gap.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Retailer test</title>",
+    }),
+  );
+  const popup = page.waitForEvent("popup");
+  await jeans.locator(".vell-shopping-ring").click();
+  const retailer = await popup;
+  await expect(retailer).toHaveURL(
+    /https:\/\/www\.gap\.com\/browse\/search\.do/,
+  );
+  await retailer.close();
+});
+
+test("Huy Tran Everyday has traced garments and direct product links", async ({
+  page,
+}) => {
+  await page.goto("/vell");
+  await page
+    .getByRole("button", { name: "Chọn người mẫu", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Huy Tran/ })
+    .click();
+  const links = page.getByLabel("Mua sắm trên trang phục");
+  const shirt = links.getByRole("link", { name: /Ivory shirt/ });
+  await expect(shirt).toHaveAttribute(
+    "href",
+    /uniqlo\.com\/vn\/en\/products\/E456630/,
+  );
+  await expect(shirt.locator("polygon")).toHaveAttribute(
+    "points",
+    /^(\S+ ){20,}\S+$/,
+  );
+  await expect(
+    links.getByRole("link", { name: /Charcoal trousers/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www2.hm.com/en_us/productpage.1239185003.html",
+  );
+  const shoes = links.getByRole("link", { name: /Closed-toe shoes/ });
+  await expect(shoes).toHaveAttribute(
+    "href",
+    "https://www.aldoshoes.com/products/alejandro-black",
+  );
+  await expect(shoes.locator("polygon")).toHaveCount(2);
 });
 
 test("each model owns a complete categorized outfit wardrobe", async ({
@@ -389,17 +772,19 @@ test("each model owns a complete categorized outfit wardrobe", async ({
       const slug = name === "VELL Utility" ? "male" : name.toLowerCase();
       const targets = illustrativeShopping[`${slug}-${group.toLowerCase()}`];
       await expect(page.locator(".vell-regions a")).toHaveCount(targets.length);
-      const link = page.locator(".vell-regions a").first();
+      const link = page.locator(".vell-regions a").last();
       await link.focus();
       await expect(page.getByRole("tooltip")).toContainText(
-        `TƯƠNG TỰ · ${targets[0].retailer}`,
+        `TƯƠNG TỰ · ${targets[targets.length - 1].retailer}`,
       );
-      await expect(page.getByRole("tooltip")).toContainText(targets[0].name);
+      await expect(page.getByRole("tooltip")).toContainText(
+        targets[targets.length - 1].name,
+      );
       const [popup] = await Promise.all([
         page.waitForEvent("popup", { timeout: 15000 }),
         link.locator("circle").first().click({ timeout: 15000 }),
       ]);
-      await expect(popup).toHaveURL(targets[0].url);
+      await expect(popup).toHaveURL(targets[targets.length - 1].url);
       expect(await popup.evaluate(() => window.opener === null)).toBe(true);
       await popup.close();
       if (isMobile)
@@ -416,4 +801,46 @@ test("each model owns a complete categorized outfit wardrobe", async ({
   await page.screenshot({
     path: `../../docs/screenshots/vell-model-outfits-${isMobile ? "mobile" : "desktop"}.png`,
   });
+});
+
+test("runway purchase buttons lead to official brand product pages", async ({
+  page,
+  context,
+}) => {
+  const { featuredLooks } = await import("../src/lib/runway");
+  const { runwayRetailers } = await import("../src/lib/runway-retailers");
+  const products = featuredLooks.flatMap((look) => look.products);
+  expect(Object.keys(runwayRetailers).sort()).toEqual(
+    products.map((product) => product.id).sort(),
+  );
+  for (const product of products) {
+    const target = runwayRetailers[product.id];
+    const url = new URL(target.url);
+    expect(url.protocol).toBe("https:");
+    expect(["www2.hm.com", "www.uniqlo.com"]).toContain(url.hostname);
+    expect(url.pathname).toMatch(/productpage\.\d+\.html|products\/E\d+/);
+  }
+  await context.route("https://www2.hm.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<h1>Official retailer test</h1>",
+    }),
+  );
+  await page.goto("/outfits/coral-weekend/red-skirt");
+  const purchase = page.locator(".runway-shopee");
+  await expect(purchase).toContainText("H&M");
+  await expect(purchase).not.toContainText("Shopee");
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    purchase.click(),
+  ]);
+  await expect(popup).toHaveURL(runwayRetailers["red-skirt"].url);
+  expect(await popup.evaluate(() => window.opener === null)).toBe(true);
+  await popup.close();
+  await page.goto("/outfits/city-denim/clean-white-tank");
+  await expect(page.locator(".runway-shopee")).toContainText("UNIQLO");
+  await expect(page.locator(".runway-shopee")).toHaveAttribute(
+    "href",
+    runwayRetailers["clean-white-tank"].url,
+  );
 });

@@ -125,49 +125,7 @@ def filters(request: Request):
 
 @router.post("/recommendations", response_model=Envelope[dict])
 def recommend(body: RecommendationInput, request: Request, user: User = AUTH, db: Session = DB):
-    from app.core.schemas import PlanInput
-    from app.core.schemas import RecommendationInput as RankInput
-    from app.modules.recommendations.service import generate
-    from app.modules.stylist.service import make_plan
-
-    session = service.owned(db, StudioSession, body.session_id, user.id)
-    preset = service.model(db, session.model_id)
-    context = body.model_dump(exclude={"session_id"})
-    context["gender"] = {"FEMALE": "FEMALE", "MALE": "MALE", "ANDROGYNOUS": "UNISEX"}[
-        preset.presentation
-    ]
-    plan = make_plan(db, user, PlanInput(context=context))
-    ranked = generate(db, user, RankInput(plan_id=plan["plan_id"], top_k=8))
-    compositions = []
-    for look in ranked["looks"]:
-        items = [
-            {
-                "product_id": item["product_id"],
-                "variant_id": item["variant_id"],
-                "slot": {
-                    "TOP": "INNER_TOP",
-                    "BOTTOM": "BOTTOM",
-                    "OUTERWEAR": "OUTERWEAR",
-                    "SHOES": "SHOES",
-                }[item["role"]],
-            }
-            for item in look["items"]
-        ]
-        try:
-            composed = service.compose(db, user.id, ComposeInput(name=look["name"], garments=items))
-            compositions.append(service.outfit_data(db, composed))
-        except AppError as exc:
-            if exc.code not in {"PRODUCT_URL_UNVERIFIED", "PRODUCT_UNAVAILABLE", "INVALID_IMAGE"}:
-                raise
-    return result(
-        request,
-        {
-            "outfits": compositions,
-            "context": context,
-            "diagnostics": ranked["diagnostics"],
-            "verification_required": not bool(compositions),
-        },
-    )
+    return result(request, service.recommend_outfits(db, user, body))
 
 
 @router.get("/models", response_model=Envelope[list[ModelOutput]])
