@@ -69,6 +69,18 @@ def _tools_for_turn(tools, messages):
 def _consultation_arguments(text, memory):
     """Merge explicit facts from this turn with the persisted three-part brief."""
     lowered = text.lower()
+    saved = (memory or {}).get("fashion_preferences") or {}
+    # Whisper can transcribe the one-word answer "male" as its homophone
+    # "mail". Resolve only a bounded answer to the pending gender question;
+    # never reinterpret email requests or change an already confirmed gender.
+    awaiting_gender = saved.get("outfit_category") not in (None, "all") and (
+        saved.get("model_presentation") not in ("MALE", "FEMALE")
+    )
+    if awaiting_gender and re.fullmatch(
+        r"\s*(?:(?:i am|i'm|i’m)(?:\s+a)?\s+)?mail(?:\s+please)?[.!?,\s]*",
+        lowered,
+    ):
+        lowered = "male"
     explicit = {}
     if any(term in lowered for term in ("gender neutral", "androgynous", "non-binary")):
         explicit["model_presentation"] = "ANDROGYNOUS"
@@ -130,7 +142,6 @@ def _consultation_arguments(text, memory):
         words = {"twenties": "20s", "thirties": "30s", "forties": "40s", "fifties": "50s", "sixties": "60s"}
         explicit["age_group"] = words.get(decade.group(1), decade.group(1))
 
-    saved = (memory or {}).get("fashion_preferences") or {}
     height = re.search(r"\b(\d{3}(?:\.\d+)?)\s*(?:cm|centimeters?|centimetres?)\b", lowered)
     meters = re.search(r"\b(1\.\d{1,2}|2\.\d{1,2})\s*(?:m|meters?|metres?)\b", lowered)
     weight = re.search(r"\b(\d{2,3}(?:\.\d+)?)\s*(?:kg|kilograms?|kilos?)\b", lowered)

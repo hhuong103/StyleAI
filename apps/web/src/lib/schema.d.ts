@@ -1379,6 +1379,297 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vell/voice/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Config */
+        get: operations["config_api_v1_vell_voice_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/voice/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Session */
+        post: operations["create_session_api_v1_vell_voice_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/voice/turns/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe */
+        post: operations["transcribe_api_v1_vell_voice_turns_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/voice/openrouter/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe */
+        post: operations["transcribe_api_v1_vell_voice_openrouter_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/voice/turns/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_api_v1_vell_voice_turns_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/voice/openrouter/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_api_v1_vell_voice_openrouter_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/voice/turns/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Speech */
+        post: operations["speech_api_v1_vell_voice_turns_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/voice/openrouter/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Speech */
+        post: operations["speech_api_v1_vell_voice_openrouter_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_vell_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/conversations/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_api_v1_vell_conversations__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch */
+        patch: operations["patch_api_v1_vell_conversations__session_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/vell/conversations/{session_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Action */
+        post: operations["action_api_v1_vell_conversations__session_id__actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/conversations/{session_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Command */
+        post: operations["command_api_v1_vell_conversations__session_id__commands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/conversations/{session_id}/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job Status */
+        get: operations["job_status_api_v1_vell_conversations__session_id__jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/saved-outfits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Outfits */
+        get: operations["saved_outfits_api_v1_vell_saved_outfits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/saved-outfits/{saved_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Outfit */
+        get: operations["saved_outfit_api_v1_vell_saved_outfits__saved_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Saved Outfit */
+        delete: operations["delete_saved_outfit_api_v1_vell_saved_outfits__saved_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/live-try-on/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_vell_live_try_on_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vell/live-try-on/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Token */
+        post: operations["token_api_v1_vell_live_try_on_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vell/try-on": {
         parameters: {
             query?: never;
@@ -1435,6 +1726,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssistantTurn */
+        AssistantTurn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            role: "assistant";
+            /** Content */
+            content: string;
+            /** Tool Calls */
+            tool_calls?: components["schemas"]["ToolCall"][];
+        };
         /** Body_upload_image_api_v1_admin_uploads_images_post */
         Body_upload_image_api_v1_admin_uploads_images_post: {
             /** File */
@@ -1481,6 +1784,22 @@ export interface components {
             /** Authentication Required */
             authentication_required: boolean;
         };
+        /** ChatTurn */
+        ChatTurn: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Messages */
+            messages: (components["schemas"]["UserTurn"] | components["schemas"]["AssistantTurn"] | components["schemas"]["ToolTurn"])[];
+        };
+        /** CommandInput */
+        CommandInput: {
+            /** Version */
+            version: number;
+            /** Studio Version */
+            studio_version: number;
+            /** Command */
+            command: components["schemas"]["SelectModelCommand"] | components["schemas"]["ConsultCommand"] | components["schemas"]["RecommendCommand"] | components["schemas"]["TryOnCommand"] | components["schemas"]["ReplaceCommand"] | components["schemas"]["PriceCommand"] | components["schemas"]["LinkCommand"] | components["schemas"]["SaveCommand"];
+        };
         /** ComposeInput */
         ComposeInput: {
             /** Name */
@@ -1519,6 +1838,15 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** ConsultCommand */
+        ConsultCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "consult_wardrobe";
+            arguments: components["schemas"]["FashionPreferences"];
+        };
         /** Context */
         Context: {
             /** Gender */
@@ -1536,9 +1864,76 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ContextAction */
+        ContextAction: {
+            /** Version */
+            version: number;
+            /** Studio Version */
+            studio_version?: number | null;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "resolve_reference" | "select_outfit" | "edit_garment" | "keep_garments";
+            /** Outfit Index */
+            outfit_index?: number | null;
+            /** Slot */
+            slot?: ("INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY") | null;
+            /** Color Code */
+            color_code?: string | null;
+            /** Keep Slots */
+            keep_slots?: ("INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY")[] | null;
+            /** Release Slots */
+            release_slots?: ("INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY")[] | null;
+            /** Replacement Product Id */
+            replacement_product_id?: string | null;
+            /** Replacement Variant Id */
+            replacement_variant_id?: string | null;
+        };
+        /** ConversationInput */
+        ConversationInput: {
+            /**
+             * Model Id
+             * Format: uuid
+             */
+            model_id: string;
+        };
+        /** ConversationPatch */
+        ConversationPatch: {
+            /** Version */
+            version: number;
+            /** Studio Version */
+            studio_version?: number | null;
+            /** Model Id */
+            model_id?: string | null;
+            fashion_preferences?: components["schemas"]["FashionPreferences"] | null;
+            /** Recommended Outfits */
+            recommended_outfits?: components["schemas"]["OutfitReference"][] | null;
+            /** Recommendation Source */
+            recommendation_source?: ("studio" | "advisor") | null;
+            selected_reference?: components["schemas"]["OutfitReference"] | null;
+            /** View Category */
+            view_category?: ("all" | "everyday" | "athletic" | "sleep" | "formal" | "party" | "street") | null;
+        };
         /** Envelope[CompositionOutput] */
         Envelope_CompositionOutput_: {
             data: components["schemas"]["CompositionOutput"];
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+        };
+        /** Envelope[LiveStatus] */
+        Envelope_LiveStatus_: {
+            data: components["schemas"]["LiveStatus"];
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+        };
+        /** Envelope[LiveToken] */
+        Envelope_LiveToken_: {
+            data: components["schemas"]["LiveToken"];
             /** Meta */
             meta: {
                 [key: string]: unknown;
@@ -1632,6 +2027,14 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Envelope[VoiceAnswer] */
+        Envelope_VoiceAnswer_: {
+            data: components["schemas"]["VoiceAnswer"];
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+        };
         /** Envelope[dict] */
         Envelope_dict_: {
             /** Data */
@@ -1699,6 +2102,36 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** FashionPreferences */
+        FashionPreferences: {
+            /** Height Cm */
+            height_cm?: number | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Model Name */
+            model_name?: string | null;
+            /**
+             * Age Group
+             * @description Explicit age or age range; 'skip' if declined.
+             */
+            age_group?: string | null;
+            /** Outfit Category */
+            outfit_category?: ("all" | "everyday" | "athletic" | "sleep" | "formal" | "party" | "street") | null;
+            /** Occasion */
+            occasion?: string | null;
+            /** Style */
+            style?: string | null;
+            /** Budget Max */
+            budget_max?: number | null;
+            /** Currency */
+            currency?: string | null;
+            /** Preferences */
+            preferences?: string | null;
+            /** Colors */
+            colors?: string[] | null;
+            /** Model Presentation */
+            model_presentation?: ("FEMALE" | "MALE" | "ANDROGYNOUS") | null;
+        };
         /** FeedbackInput */
         FeedbackInput: {
             /**
@@ -1719,6 +2152,13 @@ export interface components {
             /** Reason Code */
             reason_code?: string | null;
         };
+        /** FunctionCall */
+        FunctionCall: {
+            /** Name */
+            name: string;
+            /** Arguments */
+            arguments: string;
+        };
         /** GarmentInput */
         GarmentInput: {
             /**
@@ -1736,6 +2176,35 @@ export interface components {
              * @enum {string}
              */
             slot: "INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY";
+        };
+        /** GarmentMetadata */
+        GarmentMetadata: {
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "top" | "bottom" | "outerwear" | "dress" | "shoes";
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /**
+             * Anchorx
+             * @default 50
+             */
+            anchorX: number;
+            /**
+             * Anchory
+             * @default 50
+             */
+            anchorY: number;
+            /**
+             * Zindex
+             * @default 1
+             */
+            zIndex: number;
         };
         /** GarmentOutput */
         GarmentOutput: {
@@ -1774,6 +2243,21 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** IllustrativeLookOutput */
+        IllustrativeLookOutput: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Image Url */
+            image_url: string;
+            /** Categories */
+            categories: string[];
+            /** Garments */
+            garments: string[];
+        } & {
+            [key: string]: unknown;
+        };
         /** ImageOutput */
         ImageOutput: {
             /** Url */
@@ -1789,6 +2273,52 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** LinkArguments */
+        LinkArguments: {
+            /** Outfit Index */
+            outfit_index?: number | null;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY";
+        };
+        /** LinkCommand */
+        LinkCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "get_product_link";
+            arguments: components["schemas"]["LinkArguments"];
+        };
+        /** LiveStatus */
+        LiveStatus: {
+            /** Configured */
+            configured: boolean;
+            /**
+             * Provider
+             * @default Decart
+             */
+            provider: string;
+            /**
+             * Model
+             * @default lucy-vton-3.6
+             */
+            model: string;
+            /**
+             * Maxsessionseconds
+             * @default 120
+             */
+            maxSessionSeconds: number;
+        };
+        /** LiveToken */
+        LiveToken: {
+            /** Apikey */
+            apiKey: string;
+            /** Expiresat */
+            expiresAt: string;
         };
         /** Login */
         Login: {
@@ -1891,6 +2421,8 @@ export interface components {
              * @enum {string}
              */
             presentation: "FEMALE" | "MALE" | "ANDROGYNOUS";
+            /** Display Age */
+            display_age?: number | null;
             /** Asset Key */
             asset_key: string;
             /** License Note */
@@ -1910,6 +2442,12 @@ export interface components {
              * @enum {string}
              */
             presentation: "FEMALE" | "MALE" | "ANDROGYNOUS";
+            /** Display Age */
+            display_age: number | null;
+            /** Height Cm */
+            height_cm?: number | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
             /** Full Body Image Url */
             full_body_image_url: string;
             /** Portrait Url */
@@ -1928,6 +2466,8 @@ export interface components {
             };
             /** Identity Quality Verification */
             identity_quality_verification: string;
+            /** Wardrobe Looks */
+            wardrobe_looks?: components["schemas"]["IllustrativeLookOutput"][];
         } & {
             [key: string]: unknown;
         };
@@ -1948,6 +2488,21 @@ export interface components {
              * @enum {string}
              */
             interaction: "HOVER" | "TAP" | "CLICK";
+        };
+        /** OutfitArguments */
+        OutfitArguments: {
+            /** Outfit Index */
+            outfit_index?: number | null;
+        };
+        /** OutfitReference */
+        OutfitReference: {
+            /** Id */
+            id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "catalog" | "illustrative";
         };
         /** OutfitUpdate */
         OutfitUpdate: {
@@ -1983,6 +2538,15 @@ export interface components {
             budget_min_vnd?: number | null;
             /** Budget Max Vnd */
             budget_max_vnd?: number | null;
+        };
+        /** PriceCommand */
+        PriceCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "get_outfit_price";
+            arguments: components["schemas"]["OutfitArguments"];
         };
         /** ProductCreate */
         ProductCreate: {
@@ -2078,6 +2642,7 @@ export interface components {
         };
         /** ProductOutput */
         ProductOutput: {
+            rack_assets?: components["schemas"]["RackAssets"];
             /** Id */
             id: string;
             /** Product Code */
@@ -2149,6 +2714,23 @@ export interface components {
             /** Budget Max Vnd */
             budget_max_vnd?: number | null;
         };
+        /** RackAssets */
+        RackAssets: {
+            /** Frontimage */
+            frontImage?: string | null;
+            /** Leftimage */
+            leftImage?: string | null;
+            /** Rightimage */
+            rightImage?: string | null;
+            /** Arasset */
+            arAsset?: string | null;
+            metadata?: components["schemas"]["GarmentMetadata"] | null;
+            /**
+             * Tryonenabled
+             * @default false
+             */
+            tryOnEnabled: boolean;
+        };
         /** ReasonOutput */
         ReasonOutput: {
             /** Code */
@@ -2159,6 +2741,26 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        /** RecommendArguments */
+        RecommendArguments: {
+            /** Occasion */
+            occasion: string;
+            /** Style */
+            style?: string | null;
+            /** Budget Max Vnd */
+            budget_max_vnd?: number | null;
+            /** Preferred Colors */
+            preferred_colors?: string[];
+        };
+        /** RecommendCommand */
+        RecommendCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "recommend_outfits";
+            arguments: components["schemas"]["RecommendArguments"];
         };
         /** RecommendationOutput */
         RecommendationOutput: {
@@ -2193,6 +2795,18 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** RecordedTurn */
+        RecordedTurn: {
+            /** Data */
+            data: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "webm" | "m4a" | "wav";
+            /** Conversation Id */
+            conversation_id?: string | null;
+        };
         /** Register */
         Register: {
             /**
@@ -2204,6 +2818,35 @@ export interface components {
             password: string;
             /** Display Name */
             display_name: string;
+        };
+        /** ReplaceArguments */
+        ReplaceArguments: {
+            /** Outfit Index */
+            outfit_index?: number | null;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY";
+            /** Color Code */
+            color_code?: string | null;
+            /** Keep Slots */
+            keep_slots?: ("INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY")[];
+            /** Release Slots */
+            release_slots?: ("INNER_TOP" | "OUTERWEAR" | "BOTTOM" | "FULL_BODY" | "SHOES" | "BAG" | "ACCESSORY")[];
+            /** Replacement Product Id */
+            replacement_product_id?: string | null;
+            /** Replacement Variant Id */
+            replacement_variant_id?: string | null;
+        };
+        /** ReplaceCommand */
+        ReplaceCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "replace_garment";
+            arguments: components["schemas"]["ReplaceArguments"];
         };
         /** ReplacementInput */
         ReplacementInput: {
@@ -2242,6 +2885,22 @@ export interface components {
              */
             priority: number;
         };
+        /** SaveArguments */
+        SaveArguments: {
+            /** Outfit Index */
+            outfit_index?: number | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** SaveCommand */
+        SaveCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "save_outfit";
+            arguments: components["schemas"]["SaveArguments"];
+        };
         /** SaveOutfit */
         SaveOutfit: {
             /**
@@ -2263,6 +2922,24 @@ export interface components {
             result_id: string;
             /** Name */
             name: string;
+        };
+        /** SelectModelArguments */
+        SelectModelArguments: {
+            /** Model Id */
+            model_id?: string | null;
+            /** Model Name */
+            model_name?: string | null;
+            /** Presentation */
+            presentation?: ("FEMALE" | "MALE" | "ANDROGYNOUS") | null;
+        };
+        /** SelectModelCommand */
+        SelectModelCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "select_model";
+            arguments: components["schemas"]["SelectModelArguments"];
         };
         /** SelectedProduct */
         SelectedProduct: {
@@ -2364,6 +3041,19 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** SpeechTurn */
+        SpeechTurn: {
+            /** Text */
+            text: string;
+        };
+        /** StartInput */
+        StartInput: {
+            /**
+             * Consent
+             * @constant
+             */
+            consent: true;
+        };
         /** TaxonomyInput */
         TaxonomyInput: {
             /** Code */
@@ -2383,6 +3073,48 @@ export interface components {
              * @default true
              */
             active: boolean;
+        };
+        /** ToolCall */
+        ToolCall: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "function";
+            /** Id */
+            id: string;
+            function: components["schemas"]["FunctionCall"];
+        };
+        /** ToolTurn */
+        ToolTurn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            role: "tool";
+            /** Content */
+            content: string;
+            /** Tool Call Id */
+            tool_call_id: string;
+        };
+        /** TryOnArguments */
+        TryOnArguments: {
+            /** Outfit Index */
+            outfit_index?: number | null;
+            /**
+             * Consent External Processing
+             * @constant
+             */
+            consent_external_processing: true;
+        };
+        /** TryOnCommand */
+        TryOnCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "start_virtual_tryon";
+            arguments: components["schemas"]["TryOnArguments"];
         };
         /** TryOnJobInput */
         TryOnJobInput: {
@@ -2522,6 +3254,16 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** UserTurn */
+        UserTurn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            role: "user";
+            /** Content */
+            content: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2587,6 +3329,8 @@ export interface components {
         };
         /** VellCapabilities */
         VellCapabilities: {
+            conversation_memory: components["schemas"]["Capability"];
+            voice_conversation: components["schemas"]["Capability"];
             model_selection: components["schemas"]["Capability"];
             recommendation: components["schemas"]["Capability"];
             virtual_try_on: components["schemas"]["Capability"];
@@ -2683,6 +3427,7 @@ export interface components {
         };
         /** VerifiedProductOutput */
         VerifiedProductOutput: {
+            rack_assets?: components["schemas"]["RackAssets"];
             /** Id */
             id: string;
             /** Product Code */
@@ -2783,6 +3528,23 @@ export interface components {
              * @default false
              */
             identity_reference: boolean;
+        };
+        /** VoiceAnswer */
+        VoiceAnswer: {
+            /** Sdp */
+            sdp: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "answer";
+        };
+        /** VoiceOffer */
+        VoiceOffer: {
+            /** Sdp */
+            sdp: string;
+            /** Conversation Id */
+            conversation_id?: string | null;
         };
         /** RecommendationInput */
         app__core__schemas__RecommendationInput: {
@@ -5645,6 +6407,909 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    config_api_v1_vell_voice_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+        };
+    };
+    create_session_api_v1_vell_voice_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceOffer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_VoiceAnswer_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin or CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid audio-only SDP */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate or provider quota limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider returned invalid SDP */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Voice disabled, missing key or unauthorized provider */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    transcribe_api_v1_vell_voice_turns_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedTurn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcribe_api_v1_vell_voice_openrouter_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedTurn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_api_v1_vell_voice_turns_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatTurn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_api_v1_vell_voice_openrouter_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatTurn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_api_v1_vell_voice_turns_speech_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechTurn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_api_v1_vell_voice_openrouter_speech_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechTurn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_vell_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conversation or owned reference not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale version, preserved garment or selection conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid reference, slot, color or preferences */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_api_v1_vell_conversations__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conversation or owned reference not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale version, preserved garment or selection conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid reference, slot, color or preferences */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_api_v1_vell_conversations__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conversation or owned reference not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale version, preserved garment or selection conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid reference, slot, color or preferences */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    action_api_v1_vell_conversations__session_id__actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContextAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conversation or owned reference not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale version, preserved garment or selection conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid reference, slot, color or preferences */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    command_api_v1_vell_conversations__session_id__commands_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owned entity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Version, inventory, preservation or idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Command/arguments/consent invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job quota exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Inference provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    job_status_api_v1_vell_conversations__session_id__jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owned entity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Version, inventory, preservation or idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Command/arguments/consent invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job quota exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Inference provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saved_outfits_api_v1_vell_saved_outfits_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_dict__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_outfit_api_v1_vell_saved_outfits__saved_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                saved_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owned entity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Version, inventory, preservation or idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Command/arguments/consent invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job quota exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Inference provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_saved_outfit_api_v1_vell_saved_outfits__saved_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                saved_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin/CSRF invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owned entity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Version, inventory, preservation or idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Command/arguments/consent invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job quota exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Inference provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    status_api_v1_vell_live_try_on_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_LiveStatus_"];
+                };
+            };
+        };
+    };
+    token_api_v1_vell_live_try_on_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_LiveToken_"];
                 };
             };
             /** @description Validation Error */

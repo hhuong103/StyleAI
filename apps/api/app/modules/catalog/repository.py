@@ -5,6 +5,7 @@ from sqlalchemy import func, or_, select
 
 from app.core.errors import AppError
 from app.db.models import Category, Product, ProductImage, ProductOccasion, ProductStyle, Variant
+from app.modules.catalog.rack_assets import rack_assets
 
 RETIRED_CATALOG_SOURCES = ("shopee-verified-2026-11-06",)
 
@@ -24,6 +25,7 @@ def product_data(product):
     images = [{"url": f"/media/{i.storage_key}", "alt_text": i.alt_text} for i in product.images]
     return {
         "id": product.id,
+        "rack_assets": rack_assets(product.id),
         "product_code": product.product_code,
         "name": product.name,
         "brand": product.brand,

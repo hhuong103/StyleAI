@@ -8,13 +8,13 @@ import { RouteTransition } from "@/components/route-transition";
 import "./globals.css";
 import "./fonts.css";
 import "./runway.css";
+import "./apple-design.css";
 export const metadata: Metadata = {
   title: {
     default: "STYLE — Your style, thoughtfully put together.",
     template: "%s | STYLE",
   },
-  description:
-    "Personal outfit recommendations for your style and occasion.",
+  description: "Personal outfit recommendations for your style and occasion.",
 };
 export default async function RootLayout({
   children,

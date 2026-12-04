@@ -41,7 +41,7 @@ export function VellShoppingOverlay({
         className="vell-regions vell-shopping-regions"
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="xMidYMax meet"
-        aria-label="Mua sắm trên trang phục"
+        aria-label="Shop this outfit"
       >
         {valid.map((target) => (
           <a
@@ -50,7 +50,7 @@ export function VellShoppingOverlay({
             target="_blank"
             rel="noopener noreferrer"
             tabIndex={0}
-            aria-label={`${target.match === "SIMILAR" ? "Xem sản phẩm tương tự" : "Mua"}: ${target.name} · ${target.retailer} (tab mới)`}
+            aria-label={`${target.match === "SIMILAR" ? "View similar product" : "Shop"}: ${target.name} · ${target.retailer} (new tab)`}
             aria-describedby={
               hovered?.target.id === target.id ? tooltipId : undefined
             }
@@ -107,16 +107,16 @@ export function VellShoppingOverlay({
             style={{ left: hovered.x, top: hovered.y }}
           >
             <span>
-              {hovered.target.match === "SIMILAR" ? "TƯƠNG TỰ" : "ĐÃ XÁC MINH"}{" "}
-              · {hovered.target.retailer}
+              {hovered.target.match === "SIMILAR" ? "SIMILAR" : "VERIFIED"} ·{" "}
+              {hovered.target.retailer}
             </span>
             <strong>{hovered.target.name}</strong>
             {hovered.target.market && (
               <small>
-                Cửa hàng {hovered.target.market} · Kiểm tra size & giao hàng
+                Store {hovered.target.market} · Check sizing & delivery
               </small>
             )}
-            <b>Xem tại {hovered.target.retailer} ↗</b>
+            <b>View at {hovered.target.retailer} ↗</b>
           </div>,
           document.body,
         )}

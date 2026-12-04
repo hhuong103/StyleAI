@@ -262,7 +262,7 @@ export function VellAIAssistant({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Xem sản phẩm: {voice.productLink.name} ↗
+                View product: {voice.productLink.name} ↗
               </a>
             )}
           </div>

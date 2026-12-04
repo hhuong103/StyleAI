@@ -62,7 +62,7 @@ test("Spoken category survives later age replies and incorrect AI tool arguments
   ).toBe("street");
 });
 
-async function mockVoice(page: Page, mode = "normal") {
+async function mockVoice(page: Page, mode = "normal", initialBrief = {}) {
   let memory: any = null;
   const outfits = new Map<string, any>();
   let jobStatus = "QUEUED";
@@ -97,7 +97,7 @@ async function mockVoice(page: Page, mode = "normal") {
         selected_model_id: input.model_id,
         selected_outfit_id: null,
         selected_reference: null,
-        fashion_preferences: {},
+        fashion_preferences: initialBrief,
         recommended_outfits: [],
         conversation_state: {},
         current_try_on_job_id: null,
@@ -129,7 +129,14 @@ async function mockVoice(page: Page, mode = "normal") {
     if (request.url().endsWith("/commands")) {
       const { name, arguments: args } = input.command;
       let result: any = { command: name };
-      if (name === "select_model") {
+      if (name === "consult_wardrobe") {
+        memory.fashion_preferences = { ...memory.fashion_preferences, ...args };
+        result = {
+          ...result,
+          status: "clarification_required",
+          next_question: "How old are you, or what age range should I use?",
+        };
+      } else if (name === "select_model") {
         const list = (
           await (
             await page.request.get("/api/v1/vell/models?presentation=MALE")
@@ -421,6 +428,98 @@ async function event(page: Page, value: object) {
   );
 }
 
+for (const gender of ["male", "female"]) {
+  test(`Gender reply ${gender} speaks the age question on the first turn`, async ({
+    page,
+  }) => {
+    await mockVoice(page, "normal", { outfit_category: "everyday" });
+    await page.route("**/api/v1/vell/voice/config", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            configured: true,
+            max_session_seconds: 600,
+            transport: "push_to_talk",
+          },
+        },
+      }),
+    );
+    await page.addInitScript(() => {
+      class Recorder {
+        static isTypeSupported() {
+          return true;
+        }
+        state = "inactive";
+        ondataavailable?: (event: { data: Blob }) => void;
+        onstop?: () => void;
+        start() {
+          this.state = "recording";
+        }
+        stop() {
+          this.state = "inactive";
+          queueMicrotask(() => {
+            this.ondataavailable?.({ data: new Blob(["test audio"]) });
+            this.onstop?.();
+          });
+        }
+      }
+      Object.defineProperty(window, "MediaRecorder", { value: Recorder });
+    });
+    let transcriptions = 0;
+    await page.route("**/api/v1/vell/voice/turns/transcribe", (route) => {
+      transcriptions++;
+      expect(route.request().postDataJSON().conversation_id).toBe(
+        "00000000-0000-4000-8000-000000000001",
+      );
+      return route.fulfill({ json: { data: { text: gender } } });
+    });
+    await page.route("**/api/v1/vell/voice/turns/chat", (route) => {
+      expect(route.request().postDataJSON().messages.at(-1).content).toBe(
+        gender,
+      );
+      return route.fulfill({
+        json: {
+          data: {
+            role: "assistant",
+            content: "",
+            tool_calls: [
+              {
+                id: "gender",
+                type: "function",
+                function: {
+                  name: "consult_wardrobe",
+                  arguments: JSON.stringify({
+                    outfit_category: "everyday",
+                    model_presentation: gender.toUpperCase(),
+                  }),
+                },
+              },
+            ],
+          },
+        },
+      });
+    });
+    const spoken: string[] = [];
+    await page.route("**/api/v1/vell/voice/turns/speech", (route) => {
+      spoken.push(route.request().postDataJSON().text);
+      return route.fulfill({ json: { data: { audio: "dGVzdA==" } } });
+    });
+    const assistant = await open(page);
+    await expect(assistant).toHaveAttribute("data-state", "speaking");
+    await page.evaluate(() => (window as any).voiceHarness.audio.onended());
+    await assistant.getByRole("button", { name: "Start speaking" }).click();
+    await assistant.getByRole("button", { name: "Send message" }).click();
+    await expect(assistant.getByLabel("Mira transcript")).toHaveText(
+      "How old are you, or what age range should I use?",
+    );
+    await expect(assistant.getByLabel("Your last voice message")).toHaveCount(0);
+    expect(transcriptions).toBe(1);
+    expect(spoken.at(-1)).toBe(
+      "How old are you, or what age range should I use?",
+    );
+  });
+}
+
 test("OpenRouter records a turn and presents the spoken reply", async ({
   page,
 }) => {
@@ -461,6 +560,9 @@ test("OpenRouter records a turn and presents the spoken reply", async ({
   await page.route("**/api/v1/vell/voice/turns/transcribe", (route) => {
     recordings.push(route.request().postDataJSON().data);
     expect(route.request().postDataJSON().format).toBe("webm");
+    expect(route.request().postDataJSON().conversation_id).toBe(
+      "00000000-0000-4000-8000-000000000001",
+    );
     if (recordings.length === 1)
       return route.fulfill({
         status: 502,
@@ -566,6 +668,7 @@ test("OpenRouter records a turn and presents the spoken reply", async ({
   await expect(assistant).toHaveAttribute("data-state", "speaking");
   await expect(stageSpeech).toHaveText("Hello, how can I help?");
   expect(spokenTexts[1]).toBe("Hello, how can I help?");
+  await expect(assistant.getByLabel("Your last voice message")).toHaveCount(0);
   expect(recordings).toHaveLength(2);
   expect(recordings[0]).toBe(recordings[1]);
   await expect(
@@ -629,14 +732,14 @@ test("Conversation memory starts fresh after reload", async ({ page }) => {
     outfit_index: 2,
   });
   await expect(
-    page.getByRole("img", { name: "Ảnh minh họa City denim" }),
+    page.getByRole("img", { name: "Illustrative look: City denim" }),
   ).toBeVisible();
   await call("choose2", "contextual_outfit_action", {
     action: "select_outfit",
     outfit_index: 2,
   });
   await expect(
-    page.getByRole("img", { name: "Ảnh minh họa City denim" }),
+    page.getByRole("img", { name: "Illustrative look: City denim" }),
   ).toBeVisible();
   await assistant.getByRole("button", { name: "End Conversation" }).click();
   await expect(assistant).toHaveAttribute("data-state", "disconnected");
@@ -858,9 +961,9 @@ test("Voice saved outfits appear in the owned library and can be restored", asyn
     route.fulfill({ json: { data: { ...saved, model, outfit: null } } }),
   );
   await page.goto("/vell");
-  await page.getByRole("button", { name: "Mở thư viện đã lưu" }).click();
+  await page.getByRole("button", { name: "Open saved library" }).click();
   await page
-    .getByRole("button", { name: "Voice library fixture · Minh họa" })
+    .getByRole("button", { name: "Voice library fixture · Illustrative" })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".vell-profile strong")).toContainText(

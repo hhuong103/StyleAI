@@ -5,7 +5,7 @@ import "./vell.css";
 export const metadata: Metadata = {
   title: "VELL — AI Fashion Studio",
   description:
-    "Khám phá outfit theo hoàn cảnh và thử đồ AI với sản phẩm từ catalog đã xác minh.",
+    "Explore outfits for every occasion and try on verified catalog products with AI.",
 };
 
 export default function VellPage() {

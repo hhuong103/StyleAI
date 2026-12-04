@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.catalog.rack_assets import RackAssets
+
 
 class Output(BaseModel):
     model_config = ConfigDict(extra="allow")
@@ -33,6 +35,7 @@ class VariantOutput(Output):
 
 
 class ProductOutput(Output):
+    rack_assets: RackAssets = Field(default_factory=RackAssets)
     id: str
     product_code: str
     name: str

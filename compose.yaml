@@ -45,6 +45,7 @@ services:
       REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-604800}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DECART_API_KEY: ${DECART_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       VELL_VOICE_PROVIDER: local
@@ -118,6 +119,9 @@ services:
     environment:
       API_INTERNAL_URL: http://api:8000
       NEXT_TELEMETRY_DISABLED: "1"
+      SNAP_CAMERA_KIT_WEB_TOKEN: ${SNAP_CAMERA_KIT_WEB_TOKEN:-}
+      SNAP_TRYON_LENS_ID: ${SNAP_TRYON_LENS_ID:-}
+      SNAP_LENS_GROUP_ID: ${SNAP_LENS_GROUP_ID:-}
     depends_on:
       api:
         condition: service_healthy

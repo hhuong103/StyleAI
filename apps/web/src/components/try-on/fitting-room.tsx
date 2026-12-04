@@ -1,266 +1,365 @@
 "use client";
-
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, Camera } from "lucide-react";
+import { loadARDataset } from "@/lib/ar-dataset";
 import {
-  ArrowLeft,
-  ArrowRight,
-  Camera,
-  Download,
-  RotateCcw,
-  X,
-} from "lucide-react";
+  rackCategories,
+  rackPrice,
+  selectForTryOn,
+  updateOutfit,
+  type GarmentSlot,
+  type Outfit,
+  type RackProduct,
+  type TryOnEngine,
+} from "@/lib/clothing-rack";
+import { Modal } from "@/components/catalog-screen";
+import { ClothingCarousel, GarmentImage } from "./clothing-carousel";
+import { LiveFittingPreview } from "./live-fitting-preview";
+import { SnapFittingPreview } from "./snap-fitting-preview";
 
-const garments = [
-  {
-    id: "orange-shell",
-    name: "The Rain Shell",
-    material: "Technical outerwear",
-    color: "Burnt orange",
-  },
-  {
-    id: "navy-puffer",
-    name: "The Alpine Puffer",
-    material: "Quilted outerwear",
-    color: "Midnight navy",
-  },
-  {
-    id: "green-hoodie",
-    name: "The Everyday Hoodie",
-    material: "Cotton fleece",
-    color: "Forest green",
-  },
-];
-
-export function FittingRoom() {
-  const [selected, setSelected] = useState(1);
-  const [camera, setCamera] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [info, setInfo] = useState(false);
-  const [scale, setScale] = useState(65);
-  const [position, setPosition] = useState({ x: 50, y: 53 });
-  const video = useRef<HTMLVideoElement>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const requestId = useRef(0);
-  const garment = garments[selected];
-  const image = `/images/try-on/${garment.id}.png`;
-  const stop = () => {
-    requestId.current++;
-    stream.current?.getTracks().forEach((track) => track.stop());
-    stream.current = null;
-    setCamera(false);
-    setPending(false);
-  };
-  useEffect(
-    () => () => {
-      requestId.current++;
-      stream.current?.getTracks().forEach((track) => track.stop());
-    },
-    [],
+export function CategoryNavigation({
+  categories,
+  selected,
+  onSelect,
+}: {
+  categories: { id: string; label: string }[];
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <nav className="rack-categories" aria-label="Garment categories">
+      {categories.map((category) => (
+        <button
+          key={category.id}
+          aria-pressed={selected === category.id}
+          onClick={() => onSelect(category.id)}
+        >
+          {category.label}
+        </button>
+      ))}
+    </nav>
   );
-  useEffect(() => {
-    if (camera && video.current) video.current.srcObject = stream.current;
-  }, [camera]);
-  async function start() {
-    const id = ++requestId.current;
-    setPending(true);
-    setError("");
-    try {
-      if (!navigator.mediaDevices?.getUserMedia)
-        throw new Error(
-          "Camera requires HTTPS or localhost and a supported browser.",
-        );
-      const media = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-        audio: false,
-      });
-      if (id !== requestId.current) {
-        media.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      stream.current = media;
-      setCamera(true);
-    } catch (e) {
-      if (id === requestId.current)
-        setError(
-          e instanceof DOMException && e.name === "NotAllowedError"
-            ? "Camera access was denied. Allow camera access in your browser and try again."
-            : "Camera could not start. Check HTTPS, camera permissions and whether another app is using it.",
-        );
-    } finally {
-      if (id === requestId.current) setPending(false);
+}
+export function TryOnButton({
+  product,
+  onTry,
+}: {
+  product: RackProduct;
+  onTry: () => void;
+}) {
+  return (
+    <button
+      className="fitting-primary"
+      onClick={onTry}
+      aria-label={`Try On Now: ${product.name}`}
+    >
+      <Camera size={18} />
+      Try On Now
+    </button>
+  );
+}
+export function ProductInformation({
+  product,
+  onDetails,
+}: {
+  product: RackProduct;
+  onDetails: () => void;
+}) {
+  return (
+    <div
+      className="fitting-details rack-product-information"
+      key={product.id}
+      aria-live="polite"
+    >
+      <span>
+        {product.subcategory.replaceAll("_", " ")} / {product.color}
+      </span>
+      <h1>{product.name}</h1>
+      <p>
+        {rackPrice(product)}
+        {product.source === "DEMO" && " · Demo product"}
+      </p>
+      <button className="rack-text-button" onClick={onDetails}>
+        View Details
+      </button>
+    </div>
+  );
+}
+export function ProductDetailPanel({
+  product,
+  onClose,
+  onTry,
+}: {
+  product: RackProduct;
+  onClose: () => void;
+  onTry: () => void;
+}) {
+  return (
+    <Modal title={product.name} onClose={onClose}>
+      <div className="rack-product-panel">
+        <GarmentImage src={product.frontImage} alt={product.name} eager />
+        <p>{product.description || "No additional description available."}</p>
+        <p>
+          {product.subcategory} · {product.color} · {rackPrice(product)}
+        </p>
+        <p>
+          {product.source === "GENERATED"
+            ? "AI-generated AR asset · 1086 × 1448 PNG · Transparent background · No physical size assigned"
+            : `Available sizes: ${product.availableSizes.join(", ") || "None currently available"}`}
+        </p>
+        <p>
+          {product.tryOnEnabled
+            ? "Available for Live AI try-on and local 2D preview."
+            : "Try-on is not yet available for this product: a verified AR asset and alignment metadata are required."}
+        </p>
+        <TryOnButton product={product} onTry={onTry} />
+        {product.source === "GENERATED" ? (
+          <a href={product.arAsset!} download>
+            Download transparent PNG <ArrowRight size={15} />
+          </a>
+        ) : (
+          <Link href={`/shop/${encodeURIComponent(product.id)}`}>
+            Open product page <ArrowRight size={15} />
+          </Link>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+export function VirtualClothingRack() {
+  const query = useQuery({
+    queryKey: ["virtual-clothing-rack", "ar-dataset-v1"],
+    queryFn: ({ signal }) => loadARDataset(signal),
+    staleTime: 60_000,
+  });
+  const [category, setCategory] = useState("all");
+  const [selections, setSelections] = useState<Record<string, string>>({});
+  const [detail, setDetail] = useState<RackProduct | null>(null);
+  const [outfit, setOutfit] = useState<Outfit>({});
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraMode, setCameraMode] = useState<"ai" | "local">("local");
+  const [notice, setNotice] = useState("");
+  const products = useMemo(
+    () =>
+      (query.data ?? []).filter(
+        (p) => category === "all" || p.category === category,
+      ),
+    [query.data, category],
+  );
+  const categories = useMemo(() => {
+    const known = new Set(rackCategories.map((c) => c.id));
+    const extra = [
+      ...new Set((query.data ?? []).map((p) => p.category)),
+    ].filter((c) => !known.has(c));
+    return [
+      ...rackCategories,
+      ...extra.map((id) => ({ id, label: id.replaceAll("_", " ") })),
+    ];
+  }, [query.data]);
+  const selected =
+    products.find((p) => p.id === selections[category]) ?? products[0];
+  const index = selected ? products.indexOf(selected) : 0;
+  function select(id: string) {
+    setSelections((previous) => ({ ...previous, [category]: id }));
+    if (cameraOpen) {
+      const product = query.data?.find((item) => item.id === id);
+      const selection = product && selectForTryOn(product);
+      if (selection) setOutfit((previous) => updateOutfit(previous, selection));
     }
+    setNotice("");
+  }
+  function remove(slot: GarmentSlot) {
+    setOutfit((previous) => {
+      const next = { ...previous };
+      delete next[slot];
+      return next;
+    });
+  }
+  const engine: TryOnEngine = {
+    mode: "realtime",
+    apply: (selection) =>
+      setOutfit((previous) => updateOutfit(previous, selection)),
+    remove,
+  };
+  function tryOn(product: RackProduct) {
+    const selection = selectForTryOn(product);
+    setDetail(null);
+    if (!selection) {
+      setNotice(
+        `Try-on is not yet available for ${product.name}. This product needs an available size, a verified hanger-free AR asset and alignment metadata.`,
+      );
+      return;
+    }
+    engine.apply(selection);
+    setCameraOpen(true);
+    setNotice("");
   }
   return (
     <section className="fitting-room" aria-label="The Fitting Room">
       <header className="fitting-header">
-        <Link href="/" className="fitting-back">
-          <ArrowLeft size={17} /> Back to store
+        <Link href="/vell" className="fitting-back">
+          <ArrowLeft size={17} />
+          Back to Vell
         </Link>
         <span className="fitting-wordmark">
-          THE FITTING ROOM<span>A new perspective on your wardrobe</span>
+          VELL / THE FITTING ROOM
+          <span>AR ASSET DATASET / V1 · 6 GENERATED GARMENTS</span>
         </span>
-        <button onClick={() => setInfo(!info)} aria-expanded={info}>
-          About the studio
-        </button>
+        <a href="/images/ar-dataset/v1/manifest.json" download>
+          Dataset metadata
+        </a>
       </header>
-      {info && (
-        <aside className="fitting-info">
-          <button aria-label="Close information" onClick={() => setInfo(false)}>
-            <X size={18} />
+      <div className="ai-actions" style={{ justifyContent: "center" }}>
+        <button
+          className="ai-primary"
+          onClick={() => {
+            setOutfit({});
+            setCameraMode("local");
+            setCameraOpen(true);
+          }}
+        >
+          Mở camera trước khi chọn đồ
+        </button>
+        {cameraOpen && (
+          <button className="ai-secondary" onClick={() => setOutfit({})}>
+            Xem camera gốc
           </button>
-          <strong>Your personal fitting space</strong>
-          <p>
-            Explore three AI-created garment assets. Camera mode provides a
-            manual 2D overlay: drag and resize the garment to align it. It does
-            not estimate fit or automatically track your body. Your camera stays
-            in your browser.
-          </p>
-          <p>Illustrative garments, not products offered for sale.</p>
-        </aside>
-      )}
-      {camera ? (
-        <div className="fitting-camera">
-          <video
-            ref={video}
-            autoPlay
-            playsInline
-            muted
-            aria-label="Live camera preview"
-          />
-          <img
-            className="fitting-overlay"
-            src={image}
-            alt={garment.name}
-            draggable={false}
-            style={{
-              height: `${scale}%`,
-              left: `${position.x}%`,
-              top: `${position.y}%`,
-            }}
-            onPointerDown={(e) =>
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }
-            onPointerMove={(e) => {
-              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-              const box =
-                e.currentTarget.parentElement!.getBoundingClientRect();
-              setPosition({
-                x: Math.max(
-                  5,
-                  Math.min(95, ((e.clientX - box.left) / box.width) * 100),
-                ),
-                y: Math.max(
-                  5,
-                  Math.min(95, ((e.clientY - box.top) / box.height) * 100),
-                ),
-              });
-            }}
-          />
-          <span className="fitting-camera-label">
-            Live camera · Manual alignment
-          </span>
-          <button className="fitting-close" onClick={stop}>
-            <X size={18} /> Close camera
-          </button>
-          <div className="fitting-adjust">
-            <label>
-              Size{" "}
-              <input
-                aria-label="Garment size"
-                type="range"
-                min="25"
-                max="110"
-                value={scale}
-                onChange={(e) => setScale(Number(e.target.value))}
-              />
-            </label>
-            <button
-              aria-label="Reset alignment"
-              onClick={() => {
-                setScale(65);
-                setPosition({ x: 50, y: 53 });
-              }}
-            >
-              <RotateCcw size={18} />
-            </button>
-            <span>Drag the garment to position it</span>
-          </div>
-        </div>
-      ) : (
-        <div className="fitting-display">
-          <div className="fitting-rail" aria-hidden="true" />
-          <p className="fitting-edition">STUDIO COLLECTION / 01</p>
-          <div className="fitting-garments">
-            {garments.map((item, index) => (
-              <button
-                key={item.id}
-                className={`fitting-garment ${selected === index ? "is-selected" : ""}`}
-                style={{ order: (index - selected + 4) % 3 }}
-                aria-label={`Select ${item.name}`}
-                aria-pressed={selected === index}
-                onClick={() => setSelected(index)}
-              >
-                <span className="fitting-hook" aria-hidden="true" />
-                <img
-                  src={`/images/try-on/${item.id}.png`}
-                  alt={item.name}
-                  draggable={false}
-                />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="fitting-details" aria-live="polite">
-        <span>
-          {garment.material} / {garment.color}
-        </span>
-        <h1>{garment.name}</h1>
-        <p>Explore the details. Make it your own.</p>
+        )}
       </div>
-      {error && (
-        <p className="fitting-error" role="alert">
-          {error}
+      <CategoryNavigation
+        categories={categories}
+        selected={category}
+        onSelect={(id) => {
+          setCategory(id);
+          setNotice("");
+        }}
+      />
+      {query.isPending ? (
+        <div className="rack-state" role="status">
+          Loading AR garments…
+        </div>
+      ) : query.isError ? (
+        <div className="rack-state" role="alert">
+          <p>We couldn’t load the AR dataset. Please try again.</p>
+          <button onClick={() => void query.refetch()}>Retry dataset</button>
+        </div>
+      ) : selected ? (
+        <>
+          <ClothingCarousel
+            key={category}
+            products={products}
+            selectedId={selected.id}
+            onSelect={select}
+            onDetails={() => cameraOpen ? select(selected.id) : setDetail(selected)}
+          />
+
+          <ProductInformation
+            product={selected}
+            onDetails={() => setDetail(selected)}
+          />
+          <div className="fitting-dock">
+            <button
+              aria-label="Previous garment"
+              disabled={products.length < 2}
+              onClick={() =>
+                select(
+                  products[(index - 1 + products.length) % products.length].id,
+                )
+              }
+            >
+              <ArrowLeft size={19} />
+            </button>
+            <span className="fitting-count">
+              {index + 1} / {products.length}
+            </span>
+            <button
+              aria-label="Next garment"
+              disabled={products.length < 2}
+              onClick={() => select(products[(index + 1) % products.length].id)}
+            >
+              <ArrowRight size={19} />
+            </button>
+            <span className="fitting-divider" />
+            <TryOnButton product={selected} onTry={() => tryOn(selected)} />
+          </div>
+          {!selected.tryOnEnabled && (
+            <p className="rack-availability">
+              Try-on assets are not available for this product yet.
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="rack-state">
+          <h1>No garments in this category yet</h1>
+          <p>Your saved outfit is still here. Explore another category.</p>
+          <button onClick={() => setCategory("all")}>View all garments</button>
+        </div>
+      )}
+      {notice && (
+        <p role="status" className="fitting-error">
+          {notice}
         </p>
       )}
-      <footer className="fitting-dock">
-        <button
-          aria-label="Previous garment"
-          onClick={() =>
-            setSelected((selected + garments.length - 1) % garments.length)
-          }
-        >
-          <ArrowLeft size={19} />
-        </button>
-        <span className="fitting-count">
-          0{selected + 1} <span>/ 03</span>
-        </span>
-        <button
-          aria-label="Next garment"
-          onClick={() => setSelected((selected + 1) % garments.length)}
-        >
-          <ArrowRight size={19} />
-        </button>
-        <span className="fitting-divider" />
-        <button
-          className="fitting-primary"
-          disabled={pending}
-          onClick={camera || pending ? stop : start}
-        >
-          <Camera size={18} />
-          {pending ? "Opening camera…" : camera ? "Stop camera" : "Try it on"}
-        </button>
-        <a
-          href={image}
-          download={`${garment.id}.png`}
-          aria-label="Download transparent garment"
-        >
-          <Download size={19} />
-        </a>
-      </footer>
-      <span className="fitting-footnote">2D GARMENT STUDIO</span>
+      {Object.values(outfit).length > 0 && (
+        <aside className="rack-outfit" aria-label="Your outfit">
+          <strong>Your outfit</strong>
+          {Object.values(outfit).map((item) => (
+            <button
+              key={item.productId}
+              onClick={() => engine.remove(item.metadata.slot)}
+              aria-label={`Remove ${item.name}`}
+            >
+              {item.name} ×
+            </button>
+          ))}
+          {!cameraOpen && (
+            <button onClick={() => setCameraOpen(true)}>Open camera</button>
+          )}
+        </aside>
+      )}
+      {cameraOpen && (
+        <div>
+          <nav className="ai-mode-picker" aria-label="Chế độ thử đồ">
+            <button
+              aria-pressed={cameraMode === "ai"}
+              onClick={() => setCameraMode("ai")}
+            >
+              Snap · Áo 3D trực tiếp
+            </button>
+            <button
+              aria-pressed={cameraMode === "local"}
+              onClick={() => setCameraMode("local")}
+            >
+              MediaPipe · Mẫu vải 3D
+            </button>
+          </nav>
+          {cameraMode === "ai" ? (
+            <SnapFittingPreview onClose={() => setCameraOpen(false)} />
+          ) : (
+            <LiveFittingPreview
+              outfit={outfit}
+              onRemove={remove}
+              onClose={() => setCameraOpen(false)}
+            />
+          )}
+        </div>
+      )}
+      {detail && (
+        <ProductDetailPanel
+          product={detail}
+          onClose={() => setDetail(null)}
+          onTry={() => tryOn(detail)}
+        />
+      )}
+      <p className="rack-footnote">
+        MEDIAPIPE POSE + THREE.JS CLOTH PROTOTYPE · Local preview available
+      </p>
     </section>
   );
+}
+export function FittingRoom() {
+  return <VirtualClothingRack />;
 }

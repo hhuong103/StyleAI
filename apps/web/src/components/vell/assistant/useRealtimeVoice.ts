@@ -693,6 +693,7 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
             const { text } = await endpoint<{ text: string }>("transcribe", {
               data: encoded,
               format: mime.startsWith("audio/webm") ? "webm" : "m4a",
+              conversation_id: memory?.memory?.session_id,
             });
             if (!current()) return;
             if (!text)

@@ -1,0 +1,308 @@
+{
+  "version": 1,
+  "source": "AI_GENERATED",
+  "generator": "built-in image_gen",
+  "canvas": {
+    "width": 1086,
+    "height": 1448,
+    "aspectRatio": "3:4",
+    "format": "PNG",
+    "alpha": true
+  },
+  "coordinateSystem": "normalized image coordinates; origin top-left; imageLeft/imageRight refer to the viewer, not anatomical sides",
+  "annotationStatus": "manual-initial-estimates-not-body-calibrated",
+  "items": [
+    {
+      "id": "ar-v1-tshirt",
+      "name": "Ivory Cotton Tee",
+      "category": "t-shirts",
+      "subcategory": "T_SHIRT",
+      "color": "Ivory",
+      "image": "/images/ar-dataset/v1/tshirt.png",
+      "metadata": {
+        "slot": "top",
+        "x": 50,
+        "y": 40,
+        "width": 48,
+        "anchorX": 50,
+        "anchorY": 50,
+        "zIndex": 2
+      },
+      "landmarks": {
+        "neck": [
+          0.5,
+          0.16
+        ],
+        "imageLeftShoulder": [
+          0.29,
+          0.18
+        ],
+        "imageRightShoulder": [
+          0.71,
+          0.18
+        ],
+        "imageLeftHem": [
+          0.21,
+          0.9
+        ],
+        "imageRightHem": [
+          0.79,
+          0.9
+        ],
+        "imageLeftCuff": [
+          0.09,
+          0.43
+        ],
+        "imageRightCuff": [
+          0.91,
+          0.43
+        ],
+        "sleeveEnd": [
+          1,
+          0
+        ]
+      },
+      "description": "AI-generated standalone garment for manual AR preview and alignment prototyping. Not a retail product or a measured fit reference."
+    },
+    {
+      "id": "ar-v1-shirt",
+      "name": "Blue Oxford Shirt",
+      "category": "shirts",
+      "subcategory": "SHIRT",
+      "color": "Pale blue",
+      "image": "/images/ar-dataset/v1/shirt.png",
+      "metadata": {
+        "slot": "top",
+        "x": 50,
+        "y": 40,
+        "width": 50,
+        "anchorX": 50,
+        "anchorY": 50,
+        "zIndex": 2
+      },
+      "landmarks": {
+        "neck": [
+          0.5,
+          0.17
+        ],
+        "imageLeftShoulder": [
+          0.27,
+          0.21
+        ],
+        "imageRightShoulder": [
+          0.73,
+          0.21
+        ],
+        "imageLeftCuff": [
+          0.1,
+          0.75
+        ],
+        "imageRightCuff": [
+          0.9,
+          0.75
+        ],
+        "imageLeftHem": [
+          0.26,
+          0.82
+        ],
+        "imageRightHem": [
+          0.74,
+          0.82
+        ]
+      },
+      "description": "AI-generated standalone garment for manual AR preview and alignment prototyping. Not a retail product or a measured fit reference."
+    },
+    {
+      "id": "ar-v1-hoodie",
+      "name": "Forest Fleece Hoodie",
+      "category": "hoodies",
+      "subcategory": "HOODIE",
+      "color": "Forest green",
+      "image": "/images/ar-dataset/v1/hoodie.png",
+      "metadata": {
+        "slot": "top",
+        "x": 50,
+        "y": 40,
+        "width": 52,
+        "anchorX": 50,
+        "anchorY": 50,
+        "zIndex": 2
+      },
+      "landmarks": {
+        "neck": [
+          0.5,
+          0.29
+        ],
+        "imageLeftShoulder": [
+          0.27,
+          0.31
+        ],
+        "imageRightShoulder": [
+          0.73,
+          0.31
+        ],
+        "imageLeftCuff": [
+          0.12,
+          0.8
+        ],
+        "imageRightCuff": [
+          0.88,
+          0.8
+        ],
+        "imageLeftHem": [
+          0.27,
+          0.81
+        ],
+        "imageRightHem": [
+          0.73,
+          0.81
+        ]
+      },
+      "description": "AI-generated standalone garment for manual AR preview and alignment prototyping. Not a retail product or a measured fit reference."
+    },
+    {
+      "id": "ar-v1-jacket",
+      "name": "Indigo Denim Jacket",
+      "category": "jackets",
+      "subcategory": "DENIM_JACKET",
+      "color": "Indigo",
+      "image": "/images/ar-dataset/v1/jacket.png",
+      "metadata": {
+        "slot": "outerwear",
+        "x": 50,
+        "y": 40,
+        "width": 52,
+        "anchorX": 50,
+        "anchorY": 50,
+        "zIndex": 3
+      },
+      "landmarks": {
+        "neck": [
+          0.5,
+          0.25
+        ],
+        "imageLeftShoulder": [
+          0.28,
+          0.25
+        ],
+        "imageRightShoulder": [
+          0.72,
+          0.25
+        ],
+        "imageLeftCuff": [
+          0.1,
+          0.8
+        ],
+        "imageRightCuff": [
+          0.9,
+          0.8
+        ],
+        "imageLeftHem": [
+          0.27,
+          0.76
+        ],
+        "imageRightHem": [
+          0.73,
+          0.76
+        ]
+      },
+      "description": "AI-generated standalone garment for manual AR preview and alignment prototyping. Not a retail product or a measured fit reference."
+    },
+    {
+      "id": "ar-v1-pants",
+      "name": "Charcoal Tailored Trousers",
+      "category": "pants",
+      "subcategory": "TROUSERS",
+      "color": "Charcoal",
+      "image": "/images/ar-dataset/v1/pants.png",
+      "metadata": {
+        "slot": "bottom",
+        "x": 50,
+        "y": 72,
+        "width": 43,
+        "anchorX": 50,
+        "anchorY": 50,
+        "zIndex": 1
+      },
+      "landmarks": {
+        "imageLeftHip": [
+          0.32,
+          0.08
+        ],
+        "imageRightHip": [
+          0.68,
+          0.08
+        ],
+        "crotch": [
+          0.5,
+          0.31
+        ],
+        "imageLeftKnee": [
+          0.4,
+          0.57
+        ],
+        "imageRightKnee": [
+          0.6,
+          0.57
+        ],
+        "imageLeftAnkle": [
+          0.38,
+          0.93
+        ],
+        "imageRightAnkle": [
+          0.62,
+          0.93
+        ]
+      },
+      "description": "AI-generated standalone garment for manual AR preview and alignment prototyping. Not a retail product or a measured fit reference."
+    },
+    {
+      "id": "ar-v1-dress",
+      "name": "Burgundy Midi Dress",
+      "category": "dresses",
+      "subcategory": "DRESS",
+      "color": "Burgundy",
+      "image": "/images/ar-dataset/v1/dress.png",
+      "metadata": {
+        "slot": "dress",
+        "x": 50,
+        "y": 57,
+        "width": 46,
+        "anchorX": 50,
+        "anchorY": 50,
+        "zIndex": 2
+      },
+      "landmarks": {
+        "neck": [
+          0.5,
+          0.075
+        ],
+        "imageLeftShoulder": [
+          0.34,
+          0.05
+        ],
+        "imageRightShoulder": [
+          0.66,
+          0.05
+        ],
+        "imageLeftWaist": [
+          0.37,
+          0.32
+        ],
+        "imageRightWaist": [
+          0.63,
+          0.32
+        ],
+        "imageLeftHem": [
+          0.17,
+          0.93
+        ],
+        "imageRightHem": [
+          0.83,
+          0.93
+        ]
+      },
+      "description": "AI-generated standalone garment for manual AR preview and alignment prototyping. Not a retail product or a measured fit reference."
+    }
+  ]
+}

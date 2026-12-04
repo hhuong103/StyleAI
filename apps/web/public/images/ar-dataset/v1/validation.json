@@ -1,0 +1,68 @@
+[
+  {
+    "file": "dress.png",
+    "size": [
+      1086,
+      1448
+    ],
+    "alpha": [
+      0,
+      255
+    ]
+  },
+  {
+    "file": "hoodie.png",
+    "size": [
+      1086,
+      1448
+    ],
+    "alpha": [
+      0,
+      255
+    ]
+  },
+  {
+    "file": "jacket.png",
+    "size": [
+      1086,
+      1448
+    ],
+    "alpha": [
+      0,
+      255
+    ]
+  },
+  {
+    "file": "pants.png",
+    "size": [
+      1086,
+      1448
+    ],
+    "alpha": [
+      0,
+      255
+    ]
+  },
+  {
+    "file": "shirt.png",
+    "size": [
+      1086,
+      1448
+    ],
+    "alpha": [
+      0,
+      255
+    ]
+  },
+  {
+    "file": "tshirt.png",
+    "size": [
+      1086,
+      1448
+    ],
+    "alpha": [
+      0,
+      255
+    ]
+  }
+]

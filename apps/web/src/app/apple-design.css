@@ -1,0 +1,664 @@
+/* Shared Apple Design foundation. The html prefix keeps route-specific CSS
+   from changing material and accessibility rules when Next loads a route. */
+:root {
+  --bg: #f5f5f7;
+  --surface: #fff;
+  --text: #1d1d1f;
+  --muted: #63636b;
+  --line: #dedee3;
+  --accent: #dceaff;
+  --action: #0066cc;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --material: rgb(255 255 255 / 88%);
+  --material-dark: rgb(30 33 40 / 84%);
+  --radius-control: 0.875rem;
+  --radius-panel: 1.5rem;
+  --shadow-panel: 0 0.5rem 2rem rgb(25 30 45 / 7%);
+  --shadow-floating: 0 1.25rem 4rem rgb(20 25 40 / 18%);
+}
+
+html {
+  font-size: 100%;
+  scroll-padding-top: 6rem;
+}
+html body {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+html :is(.vell-shell, .fitting-room) {
+  font-family: var(--font-sans);
+}
+html :is(h1, h2, h3) {
+  text-wrap: balance;
+  font-weight: 600;
+}
+html h1 {
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+}
+html h2 {
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+html h3 {
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+html :is(.eyebrow, .look-card-label, .fitting-details > span) {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+html :is(button, a, input, select, textarea) {
+  touch-action: manipulation;
+}
+html :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 4px;
+}
+html
+  :is(
+    .button,
+    .icon-button,
+    .chip,
+    .text-button,
+    .nav a,
+    .language-switch button
+  ) {
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    transform 100ms ease-out;
+}
+html :is(.button, .icon-button, .chip, .text-button):active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 0ms;
+}
+html .button {
+  min-height: 2.875rem;
+  padding: 0.75rem 1.375rem;
+  border-radius: 999px;
+  background: var(--action);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+html .button:hover:not(:disabled) {
+  background: #005bb5;
+  transform: none;
+}
+html .button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+html .button:is(.outline, .secondary) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--action);
+}
+html .button:is(.outline, .secondary):hover {
+  background: #edf4ff;
+}
+html .button.small {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+html .icon-button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 50%;
+}
+html
+  :is(input, select, textarea):not([type="checkbox"]):not([type="range"]):not(
+    [type="color"]
+  ) {
+  border-radius: var(--radius-control);
+  border-color: #b8b8c1;
+  background: var(--surface);
+  font-size: 1rem;
+  min-height: 3rem;
+}
+html :is(input[type="range"], input[type="checkbox"]) {
+  accent-color: var(--action);
+}
+html
+  :is(
+    label,
+    .chip,
+    .catalog-toolbar,
+    .product-meta h3,
+    .product-meta > span,
+    .look-price,
+    .item-select strong,
+    .history-list p,
+    .stats-grid p,
+    table
+  ) {
+  font-size: 0.875rem;
+}
+html
+  :is(
+    .fine-print,
+    .field-error,
+    td small,
+    .variant-row small,
+    .stock-badge,
+    .match-badge,
+    .match-score,
+    .budget-endpoints
+  ) {
+  font-size: 0.8125rem;
+}
+html .header {
+  height: 4.75rem;
+  background: var(--material);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+html .header-inner {
+  gap: 1rem;
+}
+html .nav {
+  gap: clamp(0.5rem, 1.5vw, 1.5rem);
+}
+html .nav > a {
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+html .nav > a.active {
+  color: var(--action);
+  background: #e8f1ff;
+}
+html .nav > a.active::after {
+  display: none;
+}
+html .nav > a[href="/stylist"] svg {
+  color: var(--action);
+}
+html :is(.language-switch, .admin-nav, .vell-mode, .ai-mode-picker) {
+  border-radius: var(--radius-control);
+  background: #eaeaef;
+  padding: 0.25rem;
+  gap: 0.25rem;
+}
+html .language-switch button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 0.625rem;
+}
+html .language-switch button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 2px 5px #00000012;
+}
+html .page-intro {
+  margin-bottom: 2.5rem;
+}
+html .intro-copy {
+  max-width: 42rem;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+html
+  :is(
+    .product-image,
+    .look-card-visual,
+    .detail-image,
+    .editorial-tile,
+    .saved-try-on-detail,
+    .auth-editorial,
+    .collage
+  ) {
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+html
+  :is(
+    .filters,
+    .prompt-box,
+    .profile-form,
+    .stats-grid article,
+    .processing,
+    .empty-state,
+    .table-wrap,
+    .auth-form
+  ) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+}
+html .filters {
+  align-self: start;
+}
+html .auth-form {
+  margin-block: 1rem;
+}
+html .table-wrap {
+  padding: 0;
+}
+html th {
+  background: #ededf2;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+html tbody tr:hover {
+  background: #f6f8fc;
+}
+html .admin-nav {
+  border: 0;
+}
+html .admin-nav a {
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  border-radius: 0.625rem;
+}
+html .admin-nav a.active {
+  background: #fff;
+  color: var(--action);
+}
+html .chip {
+  background: #fff;
+  border-color: var(--line);
+}
+html .chip:hover {
+  background: #f0f5ff;
+}
+html .chip.selected {
+  background: var(--action);
+  color: #fff;
+  border-color: var(--action);
+}
+html :is(.error-box, .notice, .understood) {
+  border-radius: var(--radius-control);
+  padding: 1rem 1.25rem;
+  font-size: 0.875rem;
+}
+html .error-box {
+  color: #9e2020;
+  background: #fff0f0;
+  border: 1px solid #f2bcbc;
+}
+html .understood {
+  color: #205b37;
+  background: #eaf6ee;
+}
+html .history-list > a {
+  padding: 1.25rem;
+  border-radius: var(--radius-control);
+  background: #fff;
+  margin-bottom: 0.75rem;
+}
+html .modal {
+  border: 1px solid var(--line);
+  border-radius: 1.75rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-floating);
+}
+html .modal::backdrop {
+  background: rgb(18 20 28 / 42%);
+  backdrop-filter: blur(6px);
+}
+html .toast {
+  border-radius: 1rem;
+  box-shadow: var(--shadow-floating);
+  font-size: 0.9375rem;
+}
+html .footer {
+  background: #ededf1;
+  border-top: 0;
+}
+
+/* Storefront: let the clothes carry the visual interest. */
+html .runway-page {
+  padding: 1rem clamp(1rem, 3vw, 3rem) 2rem;
+}
+html .runway {
+  border-radius: 2rem;
+  background: #fff;
+  box-shadow: var(--shadow-panel);
+  border-color: var(--line);
+}
+html .runway-heading h1 {
+  font-size: clamp(2rem, 3.3vw, 3.5rem);
+  line-height: 1.14;
+}
+html .runway-heading > p:not(.eyebrow) {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+html .runway-heading .eyebrow {
+  font-size: 0.75rem;
+}
+html .runway-topline {
+  background: #f5f5f7;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+html .runway-topline > span {
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+}
+html .runway-topline .shop-look-language button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+html .route-stage {
+  animation: apple-content-in 180ms ease-out both;
+}
+html .fashion-route {
+  transition: none;
+}
+@keyframes apple-content-in {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Studio uses a heavier material over photography. Child controls are solid
+   or transparent, never another light glass layer over the parent glass. */
+html .vell-shell .glass {
+  background: var(--material-dark);
+  border: 1px solid rgb(255 255 255 / 24%);
+  backdrop-filter: blur(28px) saturate(130%);
+  -webkit-backdrop-filter: blur(28px) saturate(130%);
+  box-shadow:
+    var(--shadow-floating),
+    inset 0 1px rgb(255 255 255 / 12%);
+  border-radius: 1.25rem;
+}
+html .vell-shell :is(button, a, select, input):focus-visible {
+  outline-color: #9acaff;
+}
+html .vell-shell button:active:not(:disabled) {
+  transition-duration: 0ms;
+}
+html
+  .vell-shell
+  :is(
+    .vell-left button,
+    .vell-header-actions > button,
+    .vell-header-actions > a,
+    .vell-mode button,
+    .vell-save,
+    .vell-random,
+    .vell-dialog-button,
+    .vell-mobile-close
+  ) {
+  min-height: 2.75rem;
+}
+html .vell-shell .vell-mode {
+  background: #20232b;
+}
+html .vell-shell :is(.vell-mode button.active, .vell-left button.active) {
+  background: #e1edff;
+  color: #14365c;
+  border-radius: 0.75rem;
+}
+html
+  .vell-shell
+  :is(
+    .vell-profile strong,
+    .vell-group > button,
+    .vell-product-row strong,
+    .vell-dialog p,
+    .vell-filter-trigger,
+    .vell-save
+  ) {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+html
+  .vell-shell
+  :is(
+    .vell-profile small,
+    .vell-panel-head small,
+    .vell-product-row small,
+    .vell-categories button small,
+    .vell-light-copy small
+  ) {
+  font-size: 0.75rem;
+  color: #e1e4ec;
+}
+html .vell-shell .vell-dialog {
+  background: #252832;
+  border: 1px solid #646875;
+  border-radius: 1.75rem;
+  box-shadow: var(--shadow-floating);
+}
+html .vell-shell .vell-dialog-backdrop {
+  background: #11131b99;
+  backdrop-filter: blur(6px);
+}
+html .vell-shell .vell-light-menu {
+  background: #252832;
+  border-radius: 1rem;
+}
+html .vell-shell .vell-outfit-card {
+  border-radius: 0.875rem;
+}
+html .vell-shell .vell-outfit-card[aria-pressed="true"] {
+  outline: 2px solid #9acaff;
+  outline-offset: 2px;
+}
+html .vell-shell .vell-filter select {
+  background: #252832;
+  color: #fff;
+}
+html .vell-assistant-stage-speech {
+  background: #fff;
+  color: var(--text);
+  border-radius: 1.125rem;
+  box-shadow: var(--shadow-panel);
+}
+html .vell-assistant-stage-speech p {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+html .vell-shell :is(.vell-backdrop-enter, .vell-avatar-enter) {
+  animation: apple-content-in 180ms ease-out both;
+  will-change: opacity;
+}
+html .vell-shell :is(.vell-backdrop-previous, .vell-avatar-previous) {
+  animation: apple-content-out 180ms ease-out both;
+  will-change: opacity;
+}
+@keyframes apple-content-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+html .vell-shell :is(.vell-backdrop-sweep, .vell-outfit-glow) {
+  display: none;
+}
+
+/* Fitting room keeps the stage uncluttered and groups controls in a dock. */
+html .fitting-room {
+  background: radial-gradient(ellipse at 50% 35%, #fff, #f0f1f5 75%);
+}
+html .fitting-header {
+  font-size: 0.875rem;
+}
+html .fitting-header :is(a, button) {
+  min-height: 2.75rem;
+}
+html .fitting-dock {
+  background: var(--material);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: var(--shadow-floating);
+  border-color: #fff;
+}
+html
+  .fitting-room
+  :is(
+    .fitting-dock button,
+    .fitting-dock a,
+    .rack-categories button,
+    .ai-mode-picker button
+  ) {
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  border-radius: var(--radius-control);
+}
+html .fitting-dock .fitting-primary,
+html .fitting-room .ai-primary {
+  background: var(--action);
+  color: #fff;
+}
+html
+  .fitting-room
+  :is(.fitting-details p, .rack-availability, .rack-gesture-hint) {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+html .fitting-room :is(.fitting-info, .ai-fitting, .rack-product-panel) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+html
+  .fitting-room
+  :is(
+    .rack-categories button[aria-pressed="true"],
+    .ai-mode-picker button[aria-pressed="true"]
+  ) {
+  background: #e1edff;
+  color: #14365c;
+  border-color: #87b6ed;
+}
+
+@media (max-width: 1199px) and (min-width: 768px) {
+  html .header-inner {
+    width: calc(100% - 2rem);
+  }
+  html .nav {
+    gap: 0.125rem;
+  }
+  html .nav > a {
+    font-size: 0.8125rem;
+    padding-inline: 0.375rem;
+  }
+}
+@media (max-width: 767px) {
+  html .header {
+    height: 4.25rem;
+  }
+  html :is(.container, .header-inner) {
+    width: calc(100% - 2rem);
+  }
+  html .page {
+    padding-block: 2rem 3rem;
+  }
+  html .nav {
+    top: calc(100% + 0.5rem);
+    left: 1rem;
+    right: 1rem;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: var(--shadow-floating);
+  }
+  html .nav > a {
+    font-size: 1rem;
+    width: 100%;
+  }
+  html .runway-page {
+    padding: 0.5rem 0.75rem 1.5rem;
+  }
+  html .runway {
+    border-radius: 1.5rem;
+    padding-inline: 1rem;
+  }
+  html .auth-form {
+    margin: 0;
+  }
+  html .fitting-dock {
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    border-radius: 1.5rem;
+  }
+  html .fitting-room {
+    padding-inline: 1rem;
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+  html .vell-shell .vell-dialog {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+/* Independent accessibility signals, including route-loaded materials. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  html *,
+  html *::before,
+  html *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  html :is(.button, .icon-button, .chip, .nav a, .vell-shell button):active {
+    transform: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material: #fff;
+    --material-dark: #252832;
+  }
+  html *,
+  html *::before,
+  html *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #36363c;
+    --line: #707078;
+    --material: #fff;
+    --material-dark: #171920;
+  }
+  html
+    :is(
+      .header,
+      .fitting-dock,
+      .vell-shell .glass,
+      .modal,
+      .chip,
+      .button.outline
+    ) {
+    border: 2px solid currentColor;
+  }
+  html .vell-shell .glass {
+    color: #fff;
+  }
+}
+@media (forced-colors: active) {
+  html :is(.button, .chip.selected, .nav > a.active) {
+    border: 1px solid ButtonText;
+  }
+}

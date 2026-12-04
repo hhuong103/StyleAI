@@ -19,6 +19,55 @@ from app.modules.vell.voice_provider import OpenAIRealtimeProvider
 SDP = "v=0\r\no=- 123 1 IN IP4 127.0.0.1\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
 
 
+@pytest.mark.parametrize("text, presentation", [
+    ("male", "MALE"), ("Male.", "MALE"), ("mail.", "MALE"),
+    ("Mail!", "MALE"), ("I'm a mail.", "MALE"),
+    ("I am mail", "MALE"), ("mail please", "MALE"),
+    ("female", "FEMALE"), ("Female.", "FEMALE"),
+])
+def test_gender_answer_advances_to_spoken_age_question(text, presentation, monkeypatch):
+    from app.modules.vell import wardrobe
+    from app.modules.vell.conversation_schemas import FashionPreferences
+
+    saved = {"outfit_category": "sleep"}
+    result = asyncio.run(voice_service.chat(
+        [{"role": "user", "content": text}], {"fashion_preferences": saved},
+    ))
+    call = result["tool_calls"][0]["function"]
+    assert call["name"] == "consult_wardrobe"
+    args = json.loads(call["arguments"])
+    assert args == {"outfit_category": "sleep", "model_presentation": presentation}
+    row = SimpleNamespace(fashion_preferences=saved.copy(), version=0)
+    monkeypatch.setattr(wardrobe.memory, "snapshot", lambda *_: {})
+    monkeypatch.setattr(wardrobe.memory, "studio_for", lambda *_: None)
+    output = wardrobe.consult_wardrobe(
+        SimpleNamespace(flush=lambda: None), row, FashionPreferences(**args), None, "test",
+    )
+    assert row.fashion_preferences["model_presentation"] == presentation
+    assert output["next_question"] == "How old are you, or what age range should I use?"
+    from app.modules.vell.local_voice import _tool_result_reply
+    assert _tool_result_reply({"role": "tool", "content": json.dumps(output)}) == output["next_question"]
+    assert saved == {"outfit_category": "sleep"}
+
+
+@pytest.mark.parametrize("text", ["email", "E-mail.", "send mail", "mail me the outfits", "not mail"])
+def test_gender_homophone_does_not_reinterpret_other_requests(text):
+    from app.modules.vell.local_voice import _consultation_arguments
+    args = _consultation_arguments(text, {"fashion_preferences": {"outfit_category": "sleep"}})
+    assert "model_presentation" not in (args or {})
+
+
+@pytest.mark.parametrize("saved", [
+    {}, {"outfit_category": "all"},
+    {"outfit_category": "sleep", "model_presentation": "FEMALE"},
+    {"outfit_category": "sleep", "model_presentation": "MALE"},
+])
+def test_mail_is_only_resolved_while_gender_is_pending(saved):
+    from app.modules.vell.local_voice import _consultation_arguments
+    args = _consultation_arguments("mail.", {"fashion_preferences": saved})
+    assert (args or {}).get("model_presentation") == saved.get("model_presentation")
+
+
 def test_measurements_are_collected_without_overwriting_age_or_occasion():
     from app.modules.vell.local_voice import _consultation_arguments
     memory = {"fashion_preferences": {"outfit_category": "sleep", "model_presentation": "FEMALE", "age_group": "28"}}
@@ -315,7 +364,8 @@ def test_voice_transcription_routes_to_local_service(voice_client, monkeypatch):
     )
     calls = []
 
-    def local(data, format):
+    def local(data, format, *, prompt=None):
+        assert prompt is None
         calls.append(format)
         return {"text": "Please select a male model."}
 
@@ -328,6 +378,67 @@ def test_voice_transcription_routes_to_local_service(voice_client, monkeypatch):
     assert calls == ["wav"]
     assert response.json()["data"]["text"] == "Please select a male model."
     assert voice_client.get("/api/v1/vell/voice/config").json()["data"]["transcription_provider"] == "local_faster_whisper"
+
+
+@pytest.mark.parametrize("preferences, contextual", [
+    ({"outfit_category": "everyday"}, True),
+    ({"outfit_category": "sleep", "model_presentation": "ANDROGYNOUS"}, True),
+    ({"outfit_category": "everyday", "model_presentation": "MALE"}, False),
+    ({"outfit_category": "everyday", "model_presentation": "FEMALE"}, False),
+    ({"outfit_category": "all"}, False),
+    ({}, False),
+])
+def test_transcription_uses_owned_pending_question(voice_client, monkeypatch, preferences, contextual):
+    from app.modules.vell import voice_router
+    from app.db.session import get_db
+
+    monkeypatch.setattr(voice_service, "settings", replace(
+        voice_service.settings, vell_voice_provider="local",
+    ))
+    conversation_id = "00000000-0000-0000-0000-000000000001"
+    def owned(self, session_id, user_id):
+        assert str(session_id) == conversation_id
+        assert user_id == "voice-test-user"
+        return SimpleNamespace(fashion_preferences=preferences)
+    monkeypatch.setattr(voice_router.ConversationRepository, "owned", owned)
+    def local(data, format, *, prompt=None):
+        assert bool(prompt) is contextual
+        if contextual:
+            assert "male" in prompt and "female" in prompt
+        return {"text": "Male."}
+    monkeypatch.setattr(voice_router, "local_transcribe", local)
+    app.dependency_overrides[get_db] = lambda: None
+    try:
+        response = voice_client.post("/api/v1/vell/voice/turns/transcribe", json={
+            "data": "A" * 24, "format": "wav", "conversation_id": conversation_id,
+        })
+        assert response.status_code == 200
+        assert response.json()["data"]["text"] == "Male."
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_transcription_rejects_unowned_conversation(voice_client, monkeypatch):
+    from app.modules.vell import voice_router
+    from app.db.session import get_db
+    monkeypatch.setattr(voice_service, "settings", replace(
+        voice_service.settings, vell_voice_provider="local",
+    ))
+    def owned(*_):
+        raise AppError(404, "NOT_FOUND", "Conversation not found")
+    monkeypatch.setattr(voice_router.ConversationRepository, "owned", owned)
+    def local(*args, **kwargs):
+        pytest.fail("Do not transcribe using another user's context")
+    monkeypatch.setattr(voice_router, "local_transcribe", local)
+    app.dependency_overrides[get_db] = lambda: None
+    try:
+        response = voice_client.post("/api/v1/vell/voice/turns/transcribe", json={
+            "data": "A" * 24, "format": "wav",
+            "conversation_id": "00000000-0000-0000-0000-000000000001",
+        })
+        assert response.status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 def test_openrouter_audio_minimum_is_reported_without_provider_payload():

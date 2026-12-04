@@ -15,6 +15,7 @@ from app.modules.vell import voice_service
 from app.modules.vell.conversation_repository import ConversationRepository
 from app.modules.vell.conversation_service import snapshot
 from app.modules.vell.local_transcription import transcribe as local_transcribe
+from app.modules.vell.local_transcription import transcription_prompt
 
 router = APIRouter(prefix="/voice", tags=["VELL Voice"])
 
@@ -78,6 +79,7 @@ async def create_session(
 class RecordedTurn(BaseModel):
     data: str = Field(min_length=20, max_length=2_000_000)
     format: Literal["webm", "m4a", "wav"]
+    conversation_id: UUID | None = None
 
 
 class FunctionCall(BaseModel):
@@ -128,9 +130,19 @@ def require_routed_voice(user: User, action: str):
 
 @router.post("/openrouter/transcribe", response_model=Envelope[dict])
 @router.post("/turns/transcribe", response_model=Envelope[dict])
-async def transcribe(body: RecordedTurn, request: Request, user: User = Depends(current_user)):
+async def transcribe(
+    body: RecordedTurn, request: Request, user: User = Depends(current_user),
+    db: Session = Depends(get_db, scope="function"),
+):
     require_routed_voice(user, "transcribe")
-    return result(request, await run_in_threadpool(local_transcribe, body.data, body.format))
+    preferences = (
+        ConversationRepository(db).owned(body.conversation_id, user.id).fashion_preferences
+        if body.conversation_id else None
+    )
+    prompt = transcription_prompt(preferences)
+    return result(request, await run_in_threadpool(
+        local_transcribe, body.data, body.format, prompt=prompt,
+    ))
 
 
 @router.post("/openrouter/chat", response_model=Envelope[dict])

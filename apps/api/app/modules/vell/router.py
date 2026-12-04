@@ -12,6 +12,7 @@ from app.modules.vell.command_router import router as command_router
 from app.modules.vell.conversation_router import router as conversation_router
 from app.modules.vell.domain_router import router as domain_router
 from app.modules.vell.integration_router import router as integration_router
+from app.modules.vell.live_tryon_router import router as live_tryon_router
 from app.modules.vell.repository import TryOnJobRepository
 from app.modules.vell.schemas import TryOnJobInput, TryOnJobOutput
 from app.modules.vell.service import create_job, get_job, job_data, list_jobs
@@ -23,6 +24,7 @@ router.include_router(domain_router)
 router.include_router(voice_router)
 router.include_router(conversation_router)
 router.include_router(command_router)
+router.include_router(live_tryon_router)
 jobs_router = APIRouter(prefix="/try-on", tags=["VELL Try-On Jobs"])
 
 

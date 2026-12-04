@@ -168,14 +168,14 @@ test("Trang Le cap hotspot opens its similar Nike search", async ({
   context,
 }) => {
   await page.goto("/vell");
-  await page.getByRole("button", { name: "Chọn người mẫu" }).click();
+  await page.getByRole("button", { name: "Choose model" }).click();
   await page
     .getByRole("dialog", { name: "Models" })
     .getByRole("button", { name: /Trang Le/ })
     .click();
   await page.getByRole("button", { name: "Athletic", exact: true }).click();
-  await page.getByRole("button", { name: "Xem Berry sprint" }).click();
-  const shopping = page.getByLabel("Mua sắm trên trang phục");
+  await page.getByRole("button", { name: "View Berry sprint" }).click();
+  const shopping = page.getByLabel("Shop this outfit");
   const cap = shopping.getByRole("link", { name: /white running cap/ });
   await expect(cap).toHaveAttribute("href", /nike\.com\/w\?/);
   await expect(cap.locator("polygon")).toHaveCount(1);
@@ -194,9 +194,9 @@ test("Trang Le cap hotspot opens its similar Nike search", async ({
 test("the former Collection URL opens VELL", async ({ page }) => {
   await page.goto("/shop");
   await expect(page).toHaveURL(/\/vell$/);
-  await page.getByRole("button", { name: "Tùy chọn", exact: true }).click();
+  await page.getByRole("button", { name: "Options", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "Trang chủ", exact: true }),
+    page.getByRole("link", { name: "Home", exact: true }),
   ).toHaveAttribute("href", "/");
   await page.goto("/catalog");
   await expect(page.getByText("PRODUCT CATALOG")).toBeVisible();
@@ -217,12 +217,12 @@ test("Models can recover from a gateway error without reloading the studio", asy
       : route.continue();
   });
   await page.goto("/vell");
-  await page
-    .getByRole("button", { name: "Chọn người mẫu", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Models" });
-  await expect(dialog.getByRole("alert")).toContainText("Không tải được");
-  await dialog.getByRole("button", { name: "Tải lại danh sách" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Unable to load models",
+  );
+  await dialog.getByRole("button", { name: "Reload models" }).click();
   await dialog.getByRole("button", { name: "Alex", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".vell-profile strong")).toContainText("Alex");
@@ -233,13 +233,13 @@ test("VELL switches between studio backdrops and restores the selection", async 
   page,
 }) => {
   await page.goto("/vell");
-  const picker = page.getByRole("button", { name: "Đổi phông nền" });
-  const dialog = page.getByRole("dialog", { name: "Phông nền" });
+  const picker = page.getByRole("button", { name: "Change backdrop" });
+  const dialog = page.getByRole("dialog", { name: "Backdrops" });
   const backdrop = page.locator(".vell-backdrop");
   await expect(backdrop).toHaveAttribute("data-backdrop", "fashion");
   await picker.click();
   await expect(
-    dialog.getByRole("button", { name: "Studio thời trang" }),
+    dialog.getByRole("button", { name: "Fashion studio" }),
   ).toHaveAttribute("aria-pressed", "true");
   for (const image of await dialog.locator("img").all()) {
     await expect
@@ -248,13 +248,13 @@ test("VELL switches between studio backdrops and restores the selection", async 
       )
       .toBeGreaterThan(0);
   }
-  await dialog.getByRole("button", { name: "Studio cửa kính" }).click();
+  await dialog.getByRole("button", { name: "Skyline studio" }).click();
   await expect(backdrop).toHaveCSS("background-image", /vell-studio\.png/);
   await expect(dialog).toHaveCount(0);
   await page.reload();
   await expect(backdrop).toHaveAttribute("data-backdrop", "skyline");
   await picker.click();
-  await dialog.getByRole("button", { name: "Sàn diễn" }).click();
+  await dialog.getByRole("button", { name: "Runway" }).click();
   await expect(backdrop).toHaveCSS(
     "background-image",
     /vell-studio-runway\.webp/,
@@ -262,7 +262,7 @@ test("VELL switches between studio backdrops and restores the selection", async 
   for (const [label, id] of [
     ["Party", "party"],
     ["Event", "event"],
-    ["Café", "cafe"],
+    ["Cafe", "cafe"],
     ["Street", "street"],
   ]) {
     await picker.click();
@@ -285,7 +285,7 @@ test("VELL shows eight illustrative looks with the compact controls", async ({
   await page.goto("/vell");
   if (isMobile) await page.getByRole("button", { name: /Outfits 8/ }).click();
   await expect(
-    page.getByRole("button", { name: "Xem Casual streetwear" }),
+    page.getByRole("button", { name: "View Casual streetwear" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".vell-outfit-card")).toHaveCount(8);
   await expect(page.locator(".vell-categories button")).toHaveCount(7);
@@ -299,11 +299,11 @@ test("VELL shows eight illustrative looks with the compact controls", async ({
   await page.getByRole("button", { name: "Formal" }).click();
   await expect(page.locator(".vell-outfit-card")).toHaveCount(3);
   if (isMobile)
-    await page.getByRole("button", { name: "Đóng outfits" }).click();
+    await page.getByRole("button", { name: "Close outfits" }).click();
   await page.getByRole("button", { name: "Reset" }).click();
   if (isMobile) await page.getByRole("button", { name: /Outfits 8/ }).click();
   await expect(
-    page.getByRole("button", { name: "Xem Casual streetwear" }),
+    page.getByRole("button", { name: "View Casual streetwear" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -313,24 +313,24 @@ test("demo outfits restore their own similar shopping links", async ({
 }) => {
   await page.goto("/vell");
   if (isMobile) await page.getByRole("button", { name: /Outfits 8/ }).click();
-  await page.getByRole("button", { name: "Xem City denim" }).click();
+  await page.getByRole("button", { name: "View City denim" }).click();
   await expect(
-    page.getByRole("img", { name: /Ảnh minh họa City denim/ }),
+    page.getByRole("img", { name: /Illustrative look: City denim/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: /SAVE TO LIBRARY/ }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Mở thư viện đã lưu" }).click();
+  await page.getByRole("button", { name: "Open saved library" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "City denim" })
     .click();
   await expect(
-    page.getByRole("img", { name: /Ảnh minh họa City denim/ }),
+    page.getByRole("img", { name: /Illustrative look: City denim/ }),
   ).toBeVisible();
   await expect(page.locator(".vell-regions a")).toHaveCount(3);
   await expect(page.locator(".vell-regions a").first()).toHaveAttribute(
     "aria-label",
-    /tương tự/,
+    /similar product/,
   );
 });
 
@@ -351,9 +351,7 @@ test("VELL does not invent products when the real catalog is unavailable", async
 
 test("male presets can be selected in the studio", async ({ page }) => {
   await page.goto("/vell");
-  await page
-    .getByRole("button", { name: "Chọn người mẫu", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
   await expect(page.locator(".vell-model-picker button")).toHaveCount(28);
   await page
     .getByRole("dialog")
@@ -372,7 +370,7 @@ test("outfit reveal and camera distance controls work", async ({
 }) => {
   await page.goto("/vell");
   if (isMobile) await page.getByRole("button", { name: /Outfits 8/ }).click();
-  await page.getByRole("button", { name: "Xem City denim" }).click();
+  await page.getByRole("button", { name: "View City denim" }).click();
   const avatar = page.locator(".vell-avatar-current");
   await expect(avatar).toHaveAttribute("src", /denim.png$/);
   await expect(page.locator(".vell-outfit-glow")).toHaveCount(1);
@@ -454,7 +452,7 @@ test("studio lighting picker supports selection and keyboard dismissal", async (
   const trigger = page.getByRole("button", { name: "Filter", exact: true });
   await trigger.click();
   await expect(
-    page.getByRole("listbox", { name: "Ánh sáng studio" }),
+    page.getByRole("listbox", { name: "Studio lighting" }),
   ).toBeVisible();
   await page.getByRole("option", { name: /Warm Studio/ }).click();
   await expect(trigger).toContainText("Warm Studio");
@@ -524,7 +522,7 @@ test("garment hotspots show similarity and open the specific product in a new ta
   );
   await page.goto("/vell");
   const jacket = page.getByRole("link", {
-    name: /tương tự: Áo khoác bomber đen/,
+    name: /similar product: Black bomber jacket/,
   });
   await expect(jacket).toBeVisible();
   await expect(page.locator(".vell-avatar-current")).toHaveCount(1);
@@ -534,7 +532,7 @@ test("garment hotspots show similarity and open the specific product in a new ta
   );
   if (!isMobile) {
     await jacket.locator("circle").first().hover();
-    await expect(page.getByRole("tooltip")).toContainText("TƯƠNG TỰ · H&M");
+    await expect(page.getByRole("tooltip")).toContainText("SIMILAR · H&M");
     await page.screenshot({ path: "../../docs/screenshots/vell-shopping.png" });
   }
   const [popup] = await Promise.all([
@@ -548,13 +546,15 @@ test("garment hotspots show similarity and open the specific product in a new ta
   await popup.close();
   await expect(page).toHaveURL(/\/vell$/);
   if (isMobile) await page.getByRole("button", { name: /Outfits 8/ }).click();
-  await page.getByRole("button", { name: "Xem City denim" }).click();
+  await page.getByRole("button", { name: "View City denim" }).click();
   await expect(jacket).toHaveCount(0);
-  const tank = page.getByRole("link", { name: /tương tự: Áo sát nách đen/ });
+  const tank = page.getByRole("link", {
+    name: /similar product: Black tank top/,
+  });
   await expect(tank).toBeVisible();
   await expect(page.locator(".vell-avatar-current")).toHaveCount(1);
   await tank.focus();
-  await expect(page.getByRole("tooltip")).toContainText("TƯƠNG TỰ · UNIQLO");
+  await expect(page.getByRole("tooltip")).toContainText("SIMILAR · UNIQLO");
   await tank.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.mouse.move(10, 400);
@@ -568,9 +568,7 @@ test("garment hotspots show similarity and open the specific product in a new ta
     "preserveAspectRatio",
     "xMidYMax meet",
   );
-  await page
-    .getByRole("button", { name: "Chọn người mẫu", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Marcus", exact: true })
@@ -589,7 +587,7 @@ test("shopping hotspots stay hidden while an outfit image is loading", async ({
     route.abort(),
   );
   if (isMobile) await page.getByRole("button", { name: /Outfits 8/ }).click();
-  await page.getByRole("button", { name: "Xem City denim" }).click();
+  await page.getByRole("button", { name: "View City denim" }).click();
   await expect(page.locator(".vell-regions a")).toHaveCount(0);
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(page.locator(".vell-regions a")).toHaveCount(4);
@@ -600,14 +598,12 @@ test("Asian roster models switch between illustrated outfits", async ({
   isMobile,
 }) => {
   await page.goto("/vell");
-  await page
-    .getByRole("button", { name: "Chọn người mẫu", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /Mai Pham/ })
     .click();
-  const everydayShopping = page.getByLabel("Mua sắm trên trang phục");
+  const everydayShopping = page.getByLabel("Shop this outfit");
   await expect(
     everydayShopping.getByRole("link", { name: /Ivory shirt/ }),
   ).toHaveAttribute(
@@ -631,7 +627,7 @@ test("Asian roster models switch between illustrated outfits", async ({
   if (isMobile) await page.getByRole("button", { name: /Outfits 6/ }).click();
   await expect(page.locator(".vell-outfit-card")).toHaveCount(6);
   await page.getByRole("button", { name: "Formal", exact: true }).click();
-  const formal = page.getByRole("button", { name: "Xem Ink and pearl" });
+  const formal = page.getByRole("button", { name: "View Ink and pearl" });
   await expect(formal).toHaveAttribute("title", /pearl silk blouse/);
   await formal.click();
   await expect(page.locator(".vell-avatar-current")).toHaveAttribute(
@@ -640,13 +636,13 @@ test("Asian roster models switch between illustrated outfits", async ({
   );
   if (isMobile) await page.getByRole("button", { name: /Outfits 1/ }).click();
   await page.getByRole("button", { name: "Street", exact: true }).click();
-  await page.getByRole("button", { name: "Xem Cherry denim" }).click();
+  await page.getByRole("button", { name: "View Cherry denim" }).click();
   await expect(page.locator(".vell-avatar-current")).toHaveAttribute(
     "src",
     /female-25-street\.png$/,
   );
   await expect(page.getByText("Mua theo outfit")).toHaveCount(0);
-  const shopping = page.getByLabel("Mua sắm trên trang phục");
+  const shopping = page.getByLabel("Shop this outfit");
   await expect(shopping.getByRole("link")).toHaveCount(5);
   await expect(
     shopping.getByRole("link", { name: /cream sneakers/ }),
@@ -663,7 +659,7 @@ test("Asian roster models switch between illustrated outfits", async ({
   const jeans = shopping.getByRole("link", { name: /wide-leg jeans/ });
   if (isMobile) await jeans.focus();
   else await jeans.locator(".vell-shopping-ring").hover();
-  await expect(page.getByRole("tooltip")).toContainText("TƯƠNG TỰ");
+  await expect(page.getByRole("tooltip")).toContainText("SIMILAR");
   await expect(page.getByRole("tooltip")).toContainText("dark wide-leg jeans");
   await page.context().route("https://www.gap.com/**", (route) =>
     route.fulfill({
@@ -684,14 +680,12 @@ test("Huy Tran Everyday has traced garments and direct product links", async ({
   page,
 }) => {
   await page.goto("/vell");
-  await page
-    .getByRole("button", { name: "Chọn người mẫu", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /Huy Tran/ })
     .click();
-  const links = page.getByLabel("Mua sắm trên trang phục");
+  const links = page.getByLabel("Shop this outfit");
   const shirt = links.getByRole("link", { name: /Ivory shirt/ });
   await expect(shirt).toHaveAttribute(
     "href",
@@ -735,7 +729,7 @@ test("each model owns a complete categorized outfit wardrobe", async ({
     "VELL Utility",
   ]) {
     await page
-      .getByRole("button", { name: "Chọn người mẫu", exact: true })
+      .getByRole("button", { name: "Choose model", exact: true })
       .click();
     await page
       .getByRole("dialog")
@@ -753,7 +747,7 @@ test("each model owns a complete categorized outfit wardrobe", async ({
     ]) {
       await page.getByRole("button", { name: group, exact: true }).click();
       const card = page.getByRole("button", {
-        name: `Xem ${name} · ${group}`,
+        name: `View ${name} · ${group}`,
         exact: true,
       });
       await expect(card).toBeVisible();
@@ -775,7 +769,7 @@ test("each model owns a complete categorized outfit wardrobe", async ({
       const link = page.locator(".vell-regions a").last();
       await link.focus();
       await expect(page.getByRole("tooltip")).toContainText(
-        `TƯƠNG TỰ · ${targets[targets.length - 1].retailer}`,
+        `SIMILAR · ${targets[targets.length - 1].retailer}`,
       );
       await expect(page.getByRole("tooltip")).toContainText(
         targets[targets.length - 1].name,
@@ -796,7 +790,7 @@ test("each model owns a complete categorized outfit wardrobe", async ({
     await page.getByRole("button", { name: "All", exact: true }).click();
     await expect(page.locator(".vell-outfit-card")).toHaveCount(6);
     if (isMobile)
-      await page.getByRole("button", { name: "Đóng outfits" }).click();
+      await page.getByRole("button", { name: "Close outfits" }).click();
   }
   await page.screenshot({
     path: `../../docs/screenshots/vell-model-outfits-${isMobile ? "mobile" : "desktop"}.png`,
@@ -844,3 +838,47 @@ test("runway purchase buttons lead to official brand product pages", async ({
     runwayRetailers["clean-white-tank"].url,
   );
 });
+
+for (const viewport of [
+  { width: 1911, height: 951 },
+  { width: 1016, height: 507 },
+  { width: 900, height: 500 },
+]) {
+  test(`Reference layout survives desktop scaling at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/vell");
+    const profile = page.locator(".vell-profile");
+    await expect(profile).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Talk to VELL", exact: true }),
+    ).toBeVisible();
+    const bounds = await profile.boundingBox();
+    expect(bounds!.width / viewport.width).toBeCloseTo(0.32, 2);
+    await expect(
+      page.getByRole("button", { name: "Open saved library", exact: true }),
+    ).toBeHidden();
+    await expect(page.locator(".vell-filter-swatches")).toBeVisible();
+    const panel = await page.locator(".vell-right").boundingBox();
+    const cards = await page
+      .locator(".vell-outfit-card")
+      .evaluateAll((elements) =>
+        elements.map((e) => {
+          const r = e.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom };
+        }),
+      );
+    expect(cards).toHaveLength(8);
+    expect(cards[0].top).toBeCloseTo(cards[3].top, 0);
+    expect(cards[4].top).toBeGreaterThan(cards[0].top);
+    expect(cards[7].bottom).toBeLessThan(panel!.y + panel!.height);
+    const figure = await page.locator(".vell-assistant-figure").boundingBox();
+    expect(figure!.height / viewport.height).toBeCloseTo(0.43, 2);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
+}

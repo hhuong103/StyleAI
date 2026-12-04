@@ -2,15 +2,15 @@ import type { ShoppingTarget } from "./vell-shopping";
 
 // Official H&M detail pages researched 2026-11-19. Similar styles, not exact SKUs.
 const shoes = {
-  menSneakers: ["Giày sneaker trắng nam", "en_gb", "1295306002"],
-  menDress: ["Giày Derby đen nam", "en_us", "1238729002"],
-  menSlippers: ["Dép đi trong nhà xám nam", "en_gb", "1072678001"],
-  womenSneakers: ["Giày sneaker trắng nữ", "en_gb", "1207439001"],
-  boots: ["Giày boots đen nữ", "en_us", "1300599001"],
-  flats: ["Giày búp bê beige nữ", "en_in", "1219404021"],
-  pumps: ["Giày cao gót đen nữ", "en_us", "1296724001"],
-  sandals: ["Sandal cao gót ánh vàng nữ", "en_us", "1321312002"],
-  slippers: ["Dép đi trong nhà beige nữ", "en_us", "1304163001"],
+  menSneakers: ["Men's white sneakers", "en_gb", "1295306002"],
+  menDress: ["Men's black Derby shoes", "en_us", "1238729002"],
+  menSlippers: ["Men's grey slippers", "en_gb", "1072678001"],
+  womenSneakers: ["Women's white sneakers", "en_gb", "1207439001"],
+  boots: ["Women's black boots", "en_us", "1300599001"],
+  flats: ["Women's beige flats", "en_in", "1219404021"],
+  pumps: ["Women's black pumps", "en_us", "1296724001"],
+  sandals: ["Women's gold heeled sandals", "en_us", "1321312002"],
+  slippers: ["Women's beige slippers", "en_us", "1304163001"],
 } as const;
 
 export function footwearFor(lookId: string): ShoppingTarget {
@@ -62,7 +62,7 @@ export function footwearFor(lookId: string): ShoppingTarget {
     retailer: "H&M",
     url: `https://www2.hm.com/${market}/productpage.${code}.html`,
     match: "SIMILAR",
-    market: market === "en_gb" ? "Anh" : market === "en_in" ? "Ấn Độ" : "Mỹ",
+    market: market === "en_gb" ? "UK" : market === "en_in" ? "India" : "US",
     polygons: [box(left), box(right)],
     marker: [left + footWidth / 2, (top + bottom) / 2],
   };

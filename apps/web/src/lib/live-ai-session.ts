@@ -1,0 +1,209 @@
+/** Resource ownership for a single camera + paid video-generation session.
+ * No frame synthesis takes place here: the remote stream is the provider output.
+ * Dependencies are injectable so lifecycle tests never send camera data or spend credits. */
+export type LivePhase = "off" | "camera" | "connecting" | "live" | "error";
+export type GarmentReference = { image: Blob; prompt: string };
+export type VideoConnection = {
+  disconnect(): void;
+  setImage(
+    image: Blob,
+    options: { prompt: string; enhance: boolean },
+  ): Promise<void>;
+};
+export type ConnectCallbacks = {
+  remote(stream: MediaStream): void;
+  failure(message: string): void;
+  quality(value: string): void;
+};
+export type LiveDependencies = {
+  camera(): Promise<MediaStream>;
+  connect(
+    stream: MediaStream,
+    reference: GarmentReference,
+    callbacks: ConnectCallbacks,
+    signal: AbortSignal,
+  ): Promise<VideoConnection>;
+};
+export type LiveEvents = {
+  local(stream: MediaStream | null): void;
+  remote(stream: MediaStream | null): void;
+  state(phase: LivePhase, message: string): void;
+  quality(value: string): void;
+  elapsed(seconds: number): void;
+};
+
+export class LiveAISession {
+  private epoch = 0;
+  private source?: MediaStream;
+  private output?: MediaStream;
+  private connection?: VideoConnection;
+  private abort?: AbortController;
+  private firstFrameTimer?: ReturnType<typeof setTimeout>;
+  private durationTimer?: ReturnType<typeof setInterval>;
+  private busy = false;
+  private rendered = false;
+  private active = false;
+  private disposed = false;
+
+  constructor(
+    private deps: LiveDependencies,
+    private events: LiveEvents,
+  ) {}
+
+  async openCamera() {
+    if (this.source || this.busy || this.disposed) return;
+    this.busy = true;
+    const epoch = ++this.epoch;
+    this.events.state("off", "Đang chờ quyền truy cập camera…");
+    try {
+      const stream = await this.deps.camera();
+      if (epoch !== this.epoch || this.disposed) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.source = stream;
+      stream.getVideoTracks().forEach((track) =>
+        track.addEventListener("ended", () => {
+          if (epoch === this.epoch) this.stop("Camera đã ngắt kết nối.", true);
+        }),
+      );
+      this.events.local(stream);
+      this.events.state("camera", "Camera gốc · Chưa gửi video tới AI");
+    } catch {
+      if (epoch === this.epoch)
+        this.events.state(
+          "error",
+          "Không mở được camera. Kiểm tra quyền truy cập và thử lại.",
+        );
+    } finally {
+      if (epoch === this.epoch) this.busy = false;
+    }
+  }
+
+  async start(reference: GarmentReference, maxSeconds: number) {
+    if (!this.source || this.busy || this.active || this.disposed) return;
+    this.active = true;
+    this.rendered = false;
+    const epoch = this.epoch;
+    const abort = new AbortController();
+    this.abort = abort;
+    this.events.state(
+      "connecting",
+      "Đang kết nối AI · Chờ video thử đồ đầu tiên…",
+    );
+    this.firstFrameTimer = setTimeout(() => {
+      if (!this.rendered && epoch === this.epoch)
+        this.stop(
+          "Chưa nhận được video AI. Phiên đã dừng; hãy kiểm tra kết nối rồi thử lại.",
+          true,
+        );
+    }, 45_000);
+    const started = Date.now();
+    this.durationTimer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - started) / 1000);
+      this.events.elapsed(elapsed);
+      if (elapsed >= maxSeconds)
+        this.stop(
+          "Phiên đã đạt giới hạn thời gian. Bấm mở camera để bắt đầu phiên mới.",
+        );
+    }, 1000);
+    try {
+      const connection = await this.deps.connect(
+        this.source,
+        reference,
+        {
+          remote: (stream) => {
+            if (epoch !== this.epoch || !this.active) {
+              stream.getTracks().forEach((track) => track.stop());
+              return;
+            }
+            if (this.output && this.output !== stream)
+              this.output.getTracks().forEach((track) => track.stop());
+            this.output = stream;
+            this.events.remote(stream);
+          },
+          failure: (message) => {
+            if (epoch === this.epoch && this.active) this.stop(message, true);
+          },
+          quality: (value) => {
+            if (epoch === this.epoch && this.active) this.events.quality(value);
+          },
+        },
+        abort.signal,
+      );
+      // SDK connect has no AbortSignal: release a late handle immediately.
+      // stop() already stops the input tracks and aborts credential requests.
+      if (epoch !== this.epoch || !this.active) connection.disconnect();
+      else this.connection = connection;
+    } catch (error) {
+      if (epoch === this.epoch && this.active)
+        this.stop(
+          error instanceof Error
+            ? error.message
+            : "Không kết nối được Live AI.",
+          true,
+        );
+    }
+  }
+
+  markRendered() {
+    if (!this.active || !this.output || this.disposed) return;
+    this.rendered = true;
+    clearTimeout(this.firstFrameTimer);
+    this.events.state("live", "Đang thử đồ bằng video AI");
+  }
+
+  async change(reference: GarmentReference): Promise<boolean> {
+    if (!this.connection || this.busy || !this.active) return false;
+    const epoch = this.epoch;
+    this.busy = true;
+    try {
+      await this.connection.setImage(reference.image, {
+        prompt: reference.prompt,
+        enhance: false,
+      });
+      return epoch === this.epoch && this.active;
+    } catch {
+      if (epoch === this.epoch)
+        this.stop(
+          "Không đổi được trang phục. Phiên đã dừng để tránh hiển thị sai mẫu.",
+          true,
+        );
+      return false;
+    } finally {
+      if (epoch === this.epoch) this.busy = false;
+    }
+  }
+
+  stop(message = "Đã dừng AI và tắt camera.", error = false) {
+    ++this.epoch;
+    this.active = false;
+    this.busy = false;
+    this.rendered = false;
+    this.abort?.abort();
+    this.abort = undefined;
+    clearTimeout(this.firstFrameTimer);
+    clearInterval(this.durationTimer);
+    const connection = this.connection;
+    this.connection = undefined;
+    try {
+      connection?.disconnect();
+    } finally {
+      this.source?.getTracks().forEach((track) => track.stop());
+      this.output?.getTracks().forEach((track) => track.stop());
+      this.source = this.output = undefined;
+      if (!this.disposed) {
+        this.events.local(null);
+        this.events.remote(null);
+        this.events.quality("");
+        this.events.elapsed(0);
+        this.events.state(error ? "error" : "off", message);
+      }
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.stop();
+  }
+}

@@ -31,7 +31,17 @@ def load_model():
     return _model
 
 
-def transcribe(data: str, format: str) -> dict:
+def transcription_prompt(preferences: dict | None) -> str | None:
+    preferences = preferences or {}
+    if (preferences.get("outfit_category") not in (None, "all")
+            and preferences.get("model_presentation") not in ("MALE", "FEMALE")):
+        # Supply vocabulary, not an instruction to choose an answer. Both
+        # alternatives must be represented equally; silence stays silence.
+        return "Fashion consultation. Gender: male or female. Male. Female."
+    return None
+
+
+def transcribe(data: str, format: str, *, prompt: str | None = None) -> dict:
     try:
         raw = base64.b64decode(data, validate=True)
     except (ValueError, binascii.Error) as exc:
@@ -81,8 +91,9 @@ def transcribe(data: str, format: str) -> dict:
             return {"text": ""}
         try:
             segments, _ = model.transcribe(
-                audio, language="en", beam_size=1, vad_filter=True,
-                condition_on_previous_text=False,
+                audio, language="en", beam_size=5, vad_filter=True,
+                condition_on_previous_text=False, initial_prompt=prompt,
+                temperature=0,
             )
             text = " ".join(segment.text.strip() for segment in segments).strip()[:2000]
         except Exception as exc:

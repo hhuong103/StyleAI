@@ -4023,6 +4023,888 @@
         }
       }
     },
+    "/api/v1/vell/voice/config": {
+      "get": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Config",
+        "operationId": "config_api_v1_vell_voice_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/voice/sessions": {
+      "post": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Create Session",
+        "operationId": "create_session_api_v1_vell_voice_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_VoiceAnswer_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin or CSRF invalid"
+          },
+          "422": {
+            "description": "Invalid audio-only SDP"
+          },
+          "429": {
+            "description": "Rate or provider quota limit"
+          },
+          "502": {
+            "description": "Provider returned invalid SDP"
+          },
+          "503": {
+            "description": "Voice disabled, missing key or unauthorized provider"
+          },
+          "504": {
+            "description": "Provider timeout"
+          }
+        }
+      }
+    },
+    "/api/v1/vell/voice/turns/transcribe": {
+      "post": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Transcribe",
+        "operationId": "transcribe_api_v1_vell_voice_turns_transcribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordedTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/voice/openrouter/transcribe": {
+      "post": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Transcribe",
+        "operationId": "transcribe_api_v1_vell_voice_openrouter_transcribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordedTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/voice/turns/chat": {
+      "post": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Chat",
+        "operationId": "chat_api_v1_vell_voice_turns_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/voice/openrouter/chat": {
+      "post": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Chat",
+        "operationId": "chat_api_v1_vell_voice_openrouter_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/voice/turns/speech": {
+      "post": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Speech",
+        "operationId": "speech_api_v1_vell_voice_turns_speech_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/voice/openrouter/speech": {
+      "post": {
+        "tags": [
+          "VELL Voice"
+        ],
+        "summary": "Speech",
+        "operationId": "speech_api_v1_vell_voice_openrouter_speech_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/conversations": {
+      "post": {
+        "tags": [
+          "VELL Conversation Memory"
+        ],
+        "summary": "Create",
+        "operationId": "create_api_v1_vell_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Conversation or owned reference not found"
+          },
+          "409": {
+            "description": "Stale version, preserved garment or selection conflict"
+          },
+          "422": {
+            "description": "Invalid reference, slot, color or preferences"
+          }
+        }
+      }
+    },
+    "/api/v1/vell/conversations/{session_id}": {
+      "get": {
+        "tags": [
+          "VELL Conversation Memory"
+        ],
+        "summary": "Get",
+        "operationId": "get_api_v1_vell_conversations__session_id__get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Conversation or owned reference not found"
+          },
+          "409": {
+            "description": "Stale version, preserved garment or selection conflict"
+          },
+          "422": {
+            "description": "Invalid reference, slot, color or preferences"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "VELL Conversation Memory"
+        ],
+        "summary": "Patch",
+        "operationId": "patch_api_v1_vell_conversations__session_id__patch",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Conversation or owned reference not found"
+          },
+          "409": {
+            "description": "Stale version, preserved garment or selection conflict"
+          },
+          "422": {
+            "description": "Invalid reference, slot, color or preferences"
+          }
+        }
+      }
+    },
+    "/api/v1/vell/conversations/{session_id}/actions": {
+      "post": {
+        "tags": [
+          "VELL Conversation Memory"
+        ],
+        "summary": "Action",
+        "operationId": "action_api_v1_vell_conversations__session_id__actions_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Conversation or owned reference not found"
+          },
+          "409": {
+            "description": "Stale version, preserved garment or selection conflict"
+          },
+          "422": {
+            "description": "Invalid reference, slot, color or preferences"
+          }
+        }
+      }
+    },
+    "/api/v1/vell/conversations/{session_id}/commands": {
+      "post": {
+        "tags": [
+          "VELL Function Calling"
+        ],
+        "summary": "Command",
+        "operationId": "command_api_v1_vell_conversations__session_id__commands_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Owned entity not found"
+          },
+          "409": {
+            "description": "Version, inventory, preservation or idempotency conflict"
+          },
+          "422": {
+            "description": "Command/arguments/consent invalid"
+          },
+          "429": {
+            "description": "Job quota exceeded"
+          },
+          "503": {
+            "description": "Inference provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/vell/conversations/{session_id}/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "VELL Function Calling"
+        ],
+        "summary": "Job Status",
+        "operationId": "job_status_api_v1_vell_conversations__session_id__jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Owned entity not found"
+          },
+          "409": {
+            "description": "Version, inventory, preservation or idempotency conflict"
+          },
+          "422": {
+            "description": "Command/arguments/consent invalid"
+          },
+          "429": {
+            "description": "Job quota exceeded"
+          },
+          "503": {
+            "description": "Inference provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/vell/saved-outfits": {
+      "get": {
+        "tags": [
+          "VELL Function Calling"
+        ],
+        "summary": "Saved Outfits",
+        "operationId": "saved_outfits_api_v1_vell_saved_outfits_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 24,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_dict__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/saved-outfits/{saved_id}": {
+      "get": {
+        "tags": [
+          "VELL Function Calling"
+        ],
+        "summary": "Saved Outfit",
+        "operationId": "saved_outfit_api_v1_vell_saved_outfits__saved_id__get",
+        "parameters": [
+          {
+            "name": "saved_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Saved Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_dict_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Owned entity not found"
+          },
+          "409": {
+            "description": "Version, inventory, preservation or idempotency conflict"
+          },
+          "422": {
+            "description": "Command/arguments/consent invalid"
+          },
+          "429": {
+            "description": "Job quota exceeded"
+          },
+          "503": {
+            "description": "Inference provider unavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "VELL Function Calling"
+        ],
+        "summary": "Delete Saved Outfit",
+        "operationId": "delete_saved_outfit_api_v1_vell_saved_outfits__saved_id__delete",
+        "parameters": [
+          {
+            "name": "saved_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Saved Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Origin/CSRF invalid"
+          },
+          "404": {
+            "description": "Owned entity not found"
+          },
+          "409": {
+            "description": "Version, inventory, preservation or idempotency conflict"
+          },
+          "422": {
+            "description": "Command/arguments/consent invalid"
+          },
+          "429": {
+            "description": "Job quota exceeded"
+          },
+          "503": {
+            "description": "Inference provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/vell/live-try-on/status": {
+      "get": {
+        "tags": [
+          "VELL Live Try-On"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_v1_vell_live_try_on_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_LiveStatus_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vell/live-try-on/token": {
+      "post": {
+        "tags": [
+          "VELL Live Try-On"
+        ],
+        "summary": "Token",
+        "operationId": "token_api_v1_vell_live_try_on_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_LiveToken_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/vell/try-on": {
       "post": {
         "tags": [
@@ -4219,6 +5101,34 @@
   },
   "components": {
     "schemas": {
+      "AssistantTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "const": "assistant",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Content"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCall"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Tool Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "AssistantTurn"
+      },
       "Body_upload_image_api_v1_admin_uploads_images_post": {
         "properties": {
           "file": {
@@ -4324,6 +5234,118 @@
         ],
         "title": "Capability"
       },
+      "ChatTurn": {
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "messages": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/UserTurn"
+                },
+                {
+                  "$ref": "#/components/schemas/AssistantTurn"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolTurn"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "role",
+                "mapping": {
+                  "assistant": "#/components/schemas/AssistantTurn",
+                  "tool": "#/components/schemas/ToolTurn",
+                  "user": "#/components/schemas/UserTurn"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ChatTurn"
+      },
+      "CommandInput": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "studio_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Studio Version"
+          },
+          "command": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SelectModelCommand"
+              },
+              {
+                "$ref": "#/components/schemas/ConsultCommand"
+              },
+              {
+                "$ref": "#/components/schemas/RecommendCommand"
+              },
+              {
+                "$ref": "#/components/schemas/TryOnCommand"
+              },
+              {
+                "$ref": "#/components/schemas/ReplaceCommand"
+              },
+              {
+                "$ref": "#/components/schemas/PriceCommand"
+              },
+              {
+                "$ref": "#/components/schemas/LinkCommand"
+              },
+              {
+                "$ref": "#/components/schemas/SaveCommand"
+              }
+            ],
+            "title": "Command",
+            "discriminator": {
+              "propertyName": "name",
+              "mapping": {
+                "consult_wardrobe": "#/components/schemas/ConsultCommand",
+                "get_outfit_price": "#/components/schemas/PriceCommand",
+                "get_product_link": "#/components/schemas/LinkCommand",
+                "recommend_outfits": "#/components/schemas/RecommendCommand",
+                "replace_garment": "#/components/schemas/ReplaceCommand",
+                "save_outfit": "#/components/schemas/SaveCommand",
+                "select_model": "#/components/schemas/SelectModelCommand",
+                "start_virtual_tryon": "#/components/schemas/TryOnCommand"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "studio_version",
+          "command"
+        ],
+        "title": "CommandInput"
+      },
       "ComposeInput": {
         "properties": {
           "name": {
@@ -4415,6 +5437,25 @@
         ],
         "title": "CompositionOutput"
       },
+      "ConsultCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "consult_wardrobe",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/FashionPreferences"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "ConsultCommand"
+      },
       "Context": {
         "properties": {
           "gender": {
@@ -4495,6 +5536,287 @@
         "type": "object",
         "title": "Context"
       },
+      "ContextAction": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "studio_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studio Version"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "resolve_reference",
+              "select_outfit",
+              "edit_garment",
+              "keep_garments"
+            ],
+            "title": "Action"
+          },
+          "outfit_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Index"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INNER_TOP",
+                  "OUTERWEAR",
+                  "BOTTOM",
+                  "FULL_BODY",
+                  "SHOES",
+                  "BAG",
+                  "ACCESSORY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "color_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[A-Z0-9_]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color Code"
+          },
+          "keep_slots": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "INNER_TOP",
+                    "OUTERWEAR",
+                    "BOTTOM",
+                    "FULL_BODY",
+                    "SHOES",
+                    "BAG",
+                    "ACCESSORY"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 7
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Slots"
+          },
+          "release_slots": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "INNER_TOP",
+                    "OUTERWEAR",
+                    "BOTTOM",
+                    "FULL_BODY",
+                    "SHOES",
+                    "BAG",
+                    "ACCESSORY"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 7
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Slots"
+          },
+          "replacement_product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Product Id"
+          },
+          "replacement_variant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Variant Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "action"
+        ],
+        "title": "ContextAction"
+      },
+      "ConversationInput": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Model Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model_id"
+        ],
+        "title": "ConversationInput"
+      },
+      "ConversationPatch": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "studio_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studio Version"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "fashion_preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FashionPreferences"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommended_outfits": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OutfitReference"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Outfits"
+          },
+          "recommendation_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "studio",
+                  "advisor"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Source"
+          },
+          "selected_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutfitReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view_category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "everyday",
+                  "athletic",
+                  "sleep",
+                  "formal",
+                  "party",
+                  "street"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Category"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "ConversationPatch"
+      },
       "Envelope_CompositionOutput_": {
         "properties": {
           "data": {
@@ -4512,6 +5834,42 @@
           "meta"
         ],
         "title": "Envelope[CompositionOutput]"
+      },
+      "Envelope_LiveStatus_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LiveStatus"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[LiveStatus]"
+      },
+      "Envelope_LiveToken_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LiveToken"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[LiveToken]"
       },
       "Envelope_LookOutput_": {
         "properties": {
@@ -4711,6 +6069,24 @@
         ],
         "title": "Envelope[VerifiedProductOutput]"
       },
+      "Envelope_VoiceAnswer_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/VoiceAnswer"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[VoiceAnswer]"
+      },
       "Envelope_dict_": {
         "properties": {
           "data": {
@@ -4864,6 +6240,183 @@
         ],
         "title": "Envelope[list[dict]]"
       },
+      "FashionPreferences": {
+        "properties": {
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 250.0,
+                "minimum": 100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 350.0,
+                "minimum": 25.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "age_group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Group",
+            "description": "Explicit age or age range; 'skip' if declined."
+          },
+          "outfit_category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "everyday",
+                  "athletic",
+                  "sleep",
+                  "formal",
+                  "party",
+                  "street"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Category"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasion"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "budget_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Max"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "preferences": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferences"
+          },
+          "colors": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colors"
+          },
+          "model_presentation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FEMALE",
+                  "MALE",
+                  "ANDROGYNOUS"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Presentation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FashionPreferences"
+      },
       "FeedbackInput": {
         "properties": {
           "target_type": {
@@ -4912,6 +6465,27 @@
         ],
         "title": "FeedbackInput"
       },
+      "FunctionCall": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "arguments": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Arguments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "FunctionCall"
+      },
       "GarmentInput": {
         "properties": {
           "product_id": {
@@ -4946,6 +6520,68 @@
           "slot"
         ],
         "title": "GarmentInput"
+      },
+      "GarmentMetadata": {
+        "properties": {
+          "slot": {
+            "type": "string",
+            "enum": [
+              "top",
+              "bottom",
+              "outerwear",
+              "dress",
+              "shoes"
+            ],
+            "title": "Slot"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Y"
+          },
+          "width": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Width"
+          },
+          "anchorX": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Anchorx",
+            "default": 50
+          },
+          "anchorY": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Anchory",
+            "default": 50
+          },
+          "zIndex": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Zindex",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "slot",
+          "x",
+          "y",
+          "width"
+        ],
+        "title": "GarmentMetadata"
       },
       "GarmentOutput": {
         "properties": {
@@ -5018,6 +6654,46 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "IllustrativeLookOutput": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "garments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Garments"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "image_url",
+          "categories",
+          "garments"
+        ],
+        "title": "IllustrativeLookOutput"
+      },
       "ImageOutput": {
         "properties": {
           "url": {
@@ -5054,6 +6730,108 @@
           "message"
         ],
         "title": "JobError"
+      },
+      "LinkArguments": {
+        "properties": {
+          "outfit_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Index"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "INNER_TOP",
+              "OUTERWEAR",
+              "BOTTOM",
+              "FULL_BODY",
+              "SHOES",
+              "BAG",
+              "ACCESSORY"
+            ],
+            "title": "Slot"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slot"
+        ],
+        "title": "LinkArguments"
+      },
+      "LinkCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "get_product_link",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/LinkArguments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "LinkCommand"
+      },
+      "LiveStatus": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "default": "Decart"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "lucy-vton-3.6"
+          },
+          "maxSessionSeconds": {
+            "type": "integer",
+            "title": "Maxsessionseconds",
+            "default": 120
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured"
+        ],
+        "title": "LiveStatus"
+      },
+      "LiveToken": {
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Apikey"
+          },
+          "expiresAt": {
+            "type": "string",
+            "title": "Expiresat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "apiKey",
+          "expiresAt"
+        ],
+        "title": "LiveToken"
       },
       "Login": {
         "properties": {
@@ -5308,6 +7086,19 @@
             ],
             "title": "Presentation"
           },
+          "display_age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 18.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Age"
+          },
           "asset_key": {
             "type": "string",
             "maxLength": 200,
@@ -5351,6 +7142,43 @@
             ],
             "title": "Presentation"
           },
+          "display_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Age"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 350.0,
+                "minimum": 25.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
           "full_body_image_url": {
             "type": "string",
             "title": "Full Body Image Url"
@@ -5388,6 +7216,13 @@
           "identity_quality_verification": {
             "type": "string",
             "title": "Identity Quality Verification"
+          },
+          "wardrobe_looks": {
+            "items": {
+              "$ref": "#/components/schemas/IllustrativeLookOutput"
+            },
+            "type": "array",
+            "title": "Wardrobe Looks"
           }
         },
         "additionalProperties": true,
@@ -5396,6 +7231,7 @@
           "model_id",
           "name",
           "presentation",
+          "display_age",
           "full_body_image_url",
           "portrait_url",
           "model_version",
@@ -5437,6 +7273,51 @@
           "interaction"
         ],
         "title": "OutboundInput"
+      },
+      "OutfitArguments": {
+        "properties": {
+          "outfit_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OutfitArguments"
+      },
+      "OutfitReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "catalog",
+              "illustrative"
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "source"
+        ],
+        "title": "OutfitReference"
       },
       "OutfitUpdate": {
         "properties": {
@@ -5564,6 +7445,25 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PreferencesPatch"
+      },
+      "PriceCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "get_outfit_price",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/OutfitArguments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "PriceCommand"
       },
       "ProductCreate": {
         "properties": {
@@ -5813,6 +7713,9 @@
       },
       "ProductOutput": {
         "properties": {
+          "rack_assets": {
+            "$ref": "#/components/schemas/RackAssets"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -6060,6 +7963,71 @@
         ],
         "title": "ProfileUpdate"
       },
+      "RackAssets": {
+        "properties": {
+          "frontImage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frontimage"
+          },
+          "leftImage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leftimage"
+          },
+          "rightImage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rightimage"
+          },
+          "arAsset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arasset"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GarmentMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tryOnEnabled": {
+            "type": "boolean",
+            "title": "Tryonenabled",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "RackAssets"
+      },
       "ReasonOutput": {
         "properties": {
           "code": {
@@ -6079,6 +8047,79 @@
           "facts"
         ],
         "title": "ReasonOutput"
+      },
+      "RecommendArguments": {
+        "properties": {
+          "occasion": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[A-Z0-9_]+$",
+            "title": "Occasion"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[A-Z0-9_]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "budget_max_vnd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Max Vnd"
+          },
+          "preferred_colors": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Preferred Colors"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "occasion"
+        ],
+        "title": "RecommendArguments"
+      },
+      "RecommendCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "recommend_outfits",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/RecommendArguments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "RecommendCommand"
       },
       "RecommendationOutput": {
         "properties": {
@@ -6148,6 +8189,43 @@
         ],
         "title": "RecommendationOutput"
       },
+      "RecordedTurn": {
+        "properties": {
+          "data": {
+            "type": "string",
+            "maxLength": 2000000,
+            "minLength": 20,
+            "title": "Data"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "webm",
+              "m4a",
+              "wav"
+            ],
+            "title": "Format"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "format"
+        ],
+        "title": "RecordedTurn"
+      },
       "Register": {
         "properties": {
           "email": {
@@ -6176,6 +8254,133 @@
           "display_name"
         ],
         "title": "Register"
+      },
+      "ReplaceArguments": {
+        "properties": {
+          "outfit_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Index"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "INNER_TOP",
+              "OUTERWEAR",
+              "BOTTOM",
+              "FULL_BODY",
+              "SHOES",
+              "BAG",
+              "ACCESSORY"
+            ],
+            "title": "Slot"
+          },
+          "color_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[A-Z0-9_]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color Code"
+          },
+          "keep_slots": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "INNER_TOP",
+                "OUTERWEAR",
+                "BOTTOM",
+                "FULL_BODY",
+                "SHOES",
+                "BAG",
+                "ACCESSORY"
+              ]
+            },
+            "type": "array",
+            "maxItems": 7,
+            "title": "Keep Slots"
+          },
+          "release_slots": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "INNER_TOP",
+                "OUTERWEAR",
+                "BOTTOM",
+                "FULL_BODY",
+                "SHOES",
+                "BAG",
+                "ACCESSORY"
+              ]
+            },
+            "type": "array",
+            "maxItems": 7,
+            "title": "Release Slots"
+          },
+          "replacement_product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Product Id"
+          },
+          "replacement_variant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Variant Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slot"
+        ],
+        "title": "ReplaceArguments"
+      },
+      "ReplaceCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "replace_garment",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/ReplaceArguments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "ReplaceCommand"
       },
       "ReplacementInput": {
         "properties": {
@@ -6290,6 +8495,58 @@
         ],
         "title": "RuleInput"
       },
+      "SaveArguments": {
+        "properties": {
+          "outfit_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Index"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SaveArguments"
+      },
+      "SaveCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "save_outfit",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/SaveArguments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "SaveCommand"
+      },
       "SaveOutfit": {
         "properties": {
           "look_id": {
@@ -6351,6 +8608,73 @@
           "name"
         ],
         "title": "SavedLookInput"
+      },
+      "SelectModelArguments": {
+        "properties": {
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "presentation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FEMALE",
+                  "MALE",
+                  "ANDROGYNOUS"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presentation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SelectModelArguments"
+      },
+      "SelectModelCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "select_model",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/SelectModelArguments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "SelectModelCommand"
       },
       "SelectedProduct": {
         "properties": {
@@ -6615,6 +8939,35 @@
         ],
         "title": "SlotOutput"
       },
+      "SpeechTurn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SpeechTurn"
+      },
+      "StartInput": {
+        "properties": {
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "title": "Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "consent"
+        ],
+        "title": "StartInput"
+      },
       "TaxonomyInput": {
         "properties": {
           "code": {
@@ -6697,6 +9050,105 @@
           "label"
         ],
         "title": "TaxonomyInput"
+      },
+      "ToolCall": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "function",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "function": {
+            "$ref": "#/components/schemas/FunctionCall"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "function"
+        ],
+        "title": "ToolCall"
+      },
+      "ToolTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "const": "tool",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Content"
+          },
+          "tool_call_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Tool Call Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content",
+          "tool_call_id"
+        ],
+        "title": "ToolTurn"
+      },
+      "TryOnArguments": {
+        "properties": {
+          "outfit_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Index"
+          },
+          "consent_external_processing": {
+            "type": "boolean",
+            "const": true,
+            "title": "Consent External Processing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "consent_external_processing"
+        ],
+        "title": "TryOnArguments"
+      },
+      "TryOnCommand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "start_virtual_tryon",
+            "title": "Name"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/TryOnArguments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "title": "TryOnCommand"
       },
       "TryOnJobInput": {
         "properties": {
@@ -7111,6 +9563,27 @@
         ],
         "title": "UserOutput"
       },
+      "UserTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "const": "user",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "UserTurn"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -7292,6 +9765,12 @@
       },
       "VellCapabilities": {
         "properties": {
+          "conversation_memory": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "voice_conversation": {
+            "$ref": "#/components/schemas/Capability"
+          },
           "model_selection": {
             "$ref": "#/components/schemas/Capability"
           },
@@ -7310,6 +9789,8 @@
         },
         "type": "object",
         "required": [
+          "conversation_memory",
+          "voice_conversation",
           "model_selection",
           "recommendation",
           "virtual_try_on",
@@ -7439,6 +9920,9 @@
       },
       "VerifiedProductOutput": {
         "properties": {
+          "rack_assets": {
+            "$ref": "#/components/schemas/RackAssets"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -7753,6 +10237,53 @@
           "consent_external_processing"
         ],
         "title": "VirtualTryOnInput"
+      },
+      "VoiceAnswer": {
+        "properties": {
+          "sdp": {
+            "type": "string",
+            "title": "Sdp"
+          },
+          "type": {
+            "type": "string",
+            "const": "answer",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sdp",
+          "type"
+        ],
+        "title": "VoiceAnswer"
+      },
+      "VoiceOffer": {
+        "properties": {
+          "sdp": {
+            "type": "string",
+            "maxLength": 65536,
+            "minLength": 20,
+            "title": "Sdp"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sdp"
+        ],
+        "title": "VoiceOffer"
       },
       "app__core__schemas__RecommendationInput": {
         "properties": {

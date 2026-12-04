@@ -118,6 +118,7 @@ function Catalog() {
         </aside>
         <section>
           <div className="catalog-toolbar">
+            <Link href="/try-on" className="text-button">Virtual Clothing Rack <ArrowRight size={16}/></Link>
             <span>{total.toLocaleString(localeTag)}{" " + tr("s\u1EA3n ph\u1EA9m")}</span>
             <select aria-label={tr("S\u1EAFp x\u1EBFp")} value={params.get("sort") || "newest"} onChange={(e) => filter("sort", e.target.value)}>
               <option value="newest">{tr("M\u1EDBi nh\u1EA5t")}</option>
