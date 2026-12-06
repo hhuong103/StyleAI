@@ -6,10 +6,22 @@ from app.core.schemas import Envelope, PlanInput, VirtualTryOnInput
 from app.db.models import User
 from app.db.session import get_db
 from app.modules.auth.security import current_user
+from app.modules.stylist.photo_tryon import PhotoInput, generate_photo
 from app.modules.stylist.service import make_plan
 from app.modules.stylist.virtual_tryon import generate_virtual_try_on
 
 router = APIRouter(prefix="/stylist", tags=["Stylist"])
+
+
+@router.get("/photo-try-on/status")
+def photo_status(request: Request):
+    from app.core.config import settings
+    return result(request, {"configured": bool(settings.fashn_api_key)})
+
+
+@router.post("/photo-try-on")
+async def photo_try_on(body: PhotoInput, request: Request, user: User = Depends(current_user)):
+    return result(request, await generate_photo(body, str(user.id)))
 
 
 @router.post("/plan", response_model=Envelope[dict])

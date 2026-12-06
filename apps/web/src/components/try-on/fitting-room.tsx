@@ -18,6 +18,9 @@ import { Modal } from "@/components/catalog-screen";
 import { ClothingCarousel, GarmentImage } from "./clothing-carousel";
 import { LiveFittingPreview } from "./live-fitting-preview";
 import { SnapFittingPreview } from "./snap-fitting-preview";
+import { FreeFittingPreview } from "./free-fitting-preview";
+import { PhotoFittingPreview } from "./photo-fitting-preview";
+import { LiveAIFittingPreview } from "./live-ai-fitting-preview";
 
 export function CategoryNavigation({
   categories,
@@ -140,7 +143,10 @@ export function VirtualClothingRack() {
   const [detail, setDetail] = useState<RackProduct | null>(null);
   const [outfit, setOutfit] = useState<Outfit>({});
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraMode, setCameraMode] = useState<"ai" | "local">("local");
+  const [cameraMode, setCameraMode] = useState<
+    "free" | "photo" | "ai" | "local" | "snap"
+  >("free");
+  const [aiSelection, setAISelection] = useState<string>();
   const [notice, setNotice] = useState("");
   const products = useMemo(
     () =>
@@ -163,6 +169,7 @@ export function VirtualClothingRack() {
     products.find((p) => p.id === selections[category]) ?? products[0];
   const index = selected ? products.indexOf(selected) : 0;
   function select(id: string) {
+    setAISelection(id);
     setSelections((previous) => ({ ...previous, [category]: id }));
     if (cameraOpen) {
       const product = query.data?.find((item) => item.id === id);
@@ -194,6 +201,7 @@ export function VirtualClothingRack() {
       return;
     }
     engine.apply(selection);
+    setAISelection(product.id);
     setCameraOpen(true);
     setNotice("");
   }
@@ -206,7 +214,7 @@ export function VirtualClothingRack() {
         </Link>
         <span className="fitting-wordmark">
           VELL / THE FITTING ROOM
-          <span>AR ASSET DATASET / V1 · 6 GENERATED GARMENTS</span>
+          <span>CHỌN TRANG PHỤC · MỞ CAMERA · THỬ TRÊN CHÍNH BẠN</span>
         </span>
         <a href="/images/ar-dataset/v1/manifest.json" download>
           Dataset metadata
@@ -216,14 +224,24 @@ export function VirtualClothingRack() {
         <button
           className="ai-primary"
           onClick={() => {
+            setAISelection(selected?.id);
+            setCameraMode("free");
+            setCameraOpen(true);
+          }}
+        >
+          Tải ảnh để thử đồ AI
+        </button>
+        <button
+          className="ai-secondary"
+          onClick={() => {
             setOutfit({});
-            setCameraMode("local");
+            setCameraMode("ai");
             setCameraOpen(true);
           }}
         >
           Mở camera trước khi chọn đồ
         </button>
-        {cameraOpen && (
+        {cameraOpen && cameraMode === "local" && (
           <button className="ai-secondary" onClick={() => setOutfit({})}>
             Xem camera gốc
           </button>
@@ -253,7 +271,9 @@ export function VirtualClothingRack() {
             products={products}
             selectedId={selected.id}
             onSelect={select}
-            onDetails={() => cameraOpen ? select(selected.id) : setDetail(selected)}
+            onDetails={() =>
+              cameraOpen ? select(selected.id) : setDetail(selected)
+            }
           />
 
           <ProductInformation
@@ -303,7 +323,7 @@ export function VirtualClothingRack() {
           {notice}
         </p>
       )}
-      {Object.values(outfit).length > 0 && (
+      {cameraMode === "local" && Object.values(outfit).length > 0 && (
         <aside className="rack-outfit" aria-label="Your outfit">
           <strong>Your outfit</strong>
           {Object.values(outfit).map((item) => (
@@ -324,19 +344,68 @@ export function VirtualClothingRack() {
         <div>
           <nav className="ai-mode-picker" aria-label="Chế độ thử đồ">
             <button
+              aria-pressed={cameraMode === "free"}
+              onClick={() => setCameraMode("free")}
+            >
+              Thử nghiệm miễn phí
+            </button>
+            <button
+              aria-pressed={cameraMode === "photo"}
+              onClick={() => setCameraMode("photo")}
+            >
+              Ảnh AI · Chất lượng cao
+            </button>
+            <button
               aria-pressed={cameraMode === "ai"}
               onClick={() => setCameraMode("ai")}
             >
-              Snap · Áo 3D trực tiếp
+              AI · Thử đồ trực tiếp
             </button>
             <button
               aria-pressed={cameraMode === "local"}
               onClick={() => setCameraMode("local")}
             >
-              MediaPipe · Mẫu vải 3D
+              Xem trước trên máy
+            </button>
+            <button
+              aria-pressed={cameraMode === "snap"}
+              onClick={() => setCameraMode("snap")}
+            >
+              Snap · Áo 3D trực tiếp
             </button>
           </nav>
-          {cameraMode === "ai" ? (
+          {cameraMode === "free" ? (
+            <FreeFittingPreview
+              product={
+                (query.data ?? []).find((p) => p.id === aiSelection) ?? selected
+              }
+              onClose={() => setCameraOpen(false)}
+            />
+          ) : cameraMode === "photo" ? (
+            <PhotoFittingPreview
+              product={
+                (query.data ?? []).find((p) => p.id === aiSelection) ?? selected
+              }
+              onClose={() => setCameraOpen(false)}
+            />
+          ) : cameraMode === "ai" ? (
+            <LiveAIFittingPreview
+              garments={query.data ?? []}
+              selectedId={aiSelection}
+              onSelect={(id) => {
+                const product = query.data?.find((item) => item.id === id);
+                if (product) {
+                  setCategory(product.category);
+                  setSelections((previous) => ({
+                    ...previous,
+                    [product.category]: id,
+                  }));
+                  setAISelection(id);
+                }
+              }}
+              onClose={() => setCameraOpen(false)}
+            />
+          ) : cameraMode === "snap" ? (
             <SnapFittingPreview onClose={() => setCameraOpen(false)} />
           ) : (
             <LiveFittingPreview
@@ -355,7 +424,8 @@ export function VirtualClothingRack() {
         />
       )}
       <p className="rack-footnote">
-        MEDIAPIPE POSE + THREE.JS CLOTH PROTOTYPE · Local preview available
+        Video AI thử trang phục theo chuyển động của bạn. Bản xem trước trên máy
+        là mô phỏng, không thay thế quần áo gốc.
       </p>
     </section>
   );

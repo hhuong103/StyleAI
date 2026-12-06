@@ -26,6 +26,7 @@ class Settings:
     vell_voice_model: str = os.getenv("VELL_VOICE_MODEL", "gpt-realtime-2.1").strip()
     vell_voice_voice: str = os.getenv("VELL_VOICE_VOICE", "marin").strip()
     gemini_image_model: str = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image").strip()
+    fashn_api_key: str = os.getenv("FASHN_API_KEY", "").strip()
     decart_api_key: str = os.getenv("DECART_API_KEY", "").strip()
     media_root: Path = Path(os.getenv("MEDIA_ROOT", "./media"))
     access_ttl: int = int(os.getenv("ACCESS_TOKEN_TTL", "900"))

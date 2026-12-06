@@ -520,35 +520,9 @@ export function VellStudio() {
   }, []);
   useEffect(() => {
     if (!previousBackdrop) return;
-    const timer = window.setTimeout(() => setPreviousBackdrop(null), 200);
+    const timer = window.setTimeout(() => setPreviousBackdrop(null), 1000);
     return () => window.clearTimeout(timer);
   }, [previousBackdrop, backdrop.id]);
-  useEffect(() => {
-    const stage = stageRef.current;
-    const label = redoLabelRef.current;
-    const redo = label?.closest("button");
-    if (!stage || !label || !redo) return;
-
-    const alignModel = () => {
-      const text = label.getBoundingClientRect();
-      const anchor = text.width ? text : redo.getBoundingClientRect();
-      const center = anchor.left + anchor.width / 2;
-      stage.style.setProperty(
-        "--vell-model-center",
-        `${center - stage.getBoundingClientRect().left}px`,
-      );
-    };
-    const observer = new ResizeObserver(alignModel);
-    observer.observe(stage);
-    observer.observe(redo);
-    observer.observe(label);
-    window.addEventListener("resize", alignModel);
-    alignModel();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", alignModel);
-    };
-  }, []);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -1903,7 +1877,7 @@ function AnimatedAvatar({
     if (!frame.previous) return;
     const timer = window.setTimeout(
       () => setFrame((current) => ({ ...current, previous: "" })),
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1000,
     );
     return () => window.clearTimeout(timer);
   }, [frame.src, frame.previous]);

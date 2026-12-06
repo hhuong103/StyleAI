@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { VellStudio } from "@/components/vell-studio";
 import "./vell.css";
+import "./studio-layout.css";
 
 export const metadata: Metadata = {
   title: "VELL — AI Fashion Studio",

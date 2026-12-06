@@ -27,7 +27,7 @@ html body {
   font-size: 1rem;
   line-height: 1.6;
 }
-html :is(.vell-shell, .fitting-room) {
+html .fitting-room {
   font-family: var(--font-sans);
 }
 html :is(h1, h2, h3) {
@@ -328,6 +328,48 @@ html .runway {
   box-shadow: var(--shadow-panel);
   border-color: var(--line);
 }
+/* Give the runway the available viewport while keeping its caption in flow. */
+@media (min-width: 768px) {
+  html .runway-page {
+    padding: 0.5rem 1rem 1rem;
+  }
+  html .runway {
+    --runway-stage-height: clamp(240px, calc(100svh - 17.5rem), 820px);
+    max-width: 1920px;
+    padding: 0.75rem 1.5rem 0;
+  }
+  html .runway-topline {
+    min-height: 3rem;
+    padding-block: 0;
+  }
+  html .runway-content {
+    margin-top: 0.5rem;
+    gap: 1.5rem;
+  }
+  html .runway-stage {
+    height: var(--runway-stage-height);
+  }
+  html .runway-model {
+    top: 49%;
+    height: 96cqh;
+    width: 64cqh;
+  }
+  html .runway-bottom {
+    padding-block: 0.625rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+  }
+  html .runway-footnote {
+    padding-block: 0.5rem;
+  }
+  html .runway-current > div {
+    min-width: 0;
+  }
+  html .runway-current h2 {
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+}
 html .runway-heading h1 {
   font-size: clamp(2rem, 3.3vw, 3.5rem);
   line-height: 1.14;
@@ -366,126 +408,6 @@ html .fashion-route {
   to {
     opacity: 1;
   }
-}
-
-/* Studio uses a heavier material over photography. Child controls are solid
-   or transparent, never another light glass layer over the parent glass. */
-html .vell-shell .glass {
-  background: var(--material-dark);
-  border: 1px solid rgb(255 255 255 / 24%);
-  backdrop-filter: blur(28px) saturate(130%);
-  -webkit-backdrop-filter: blur(28px) saturate(130%);
-  box-shadow:
-    var(--shadow-floating),
-    inset 0 1px rgb(255 255 255 / 12%);
-  border-radius: 1.25rem;
-}
-html .vell-shell :is(button, a, select, input):focus-visible {
-  outline-color: #9acaff;
-}
-html .vell-shell button:active:not(:disabled) {
-  transition-duration: 0ms;
-}
-html
-  .vell-shell
-  :is(
-    .vell-left button,
-    .vell-header-actions > button,
-    .vell-header-actions > a,
-    .vell-mode button,
-    .vell-save,
-    .vell-random,
-    .vell-dialog-button,
-    .vell-mobile-close
-  ) {
-  min-height: 2.75rem;
-}
-html .vell-shell .vell-mode {
-  background: #20232b;
-}
-html .vell-shell :is(.vell-mode button.active, .vell-left button.active) {
-  background: #e1edff;
-  color: #14365c;
-  border-radius: 0.75rem;
-}
-html
-  .vell-shell
-  :is(
-    .vell-profile strong,
-    .vell-group > button,
-    .vell-product-row strong,
-    .vell-dialog p,
-    .vell-filter-trigger,
-    .vell-save
-  ) {
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-html
-  .vell-shell
-  :is(
-    .vell-profile small,
-    .vell-panel-head small,
-    .vell-product-row small,
-    .vell-categories button small,
-    .vell-light-copy small
-  ) {
-  font-size: 0.75rem;
-  color: #e1e4ec;
-}
-html .vell-shell .vell-dialog {
-  background: #252832;
-  border: 1px solid #646875;
-  border-radius: 1.75rem;
-  box-shadow: var(--shadow-floating);
-}
-html .vell-shell .vell-dialog-backdrop {
-  background: #11131b99;
-  backdrop-filter: blur(6px);
-}
-html .vell-shell .vell-light-menu {
-  background: #252832;
-  border-radius: 1rem;
-}
-html .vell-shell .vell-outfit-card {
-  border-radius: 0.875rem;
-}
-html .vell-shell .vell-outfit-card[aria-pressed="true"] {
-  outline: 2px solid #9acaff;
-  outline-offset: 2px;
-}
-html .vell-shell .vell-filter select {
-  background: #252832;
-  color: #fff;
-}
-html .vell-assistant-stage-speech {
-  background: #fff;
-  color: var(--text);
-  border-radius: 1.125rem;
-  box-shadow: var(--shadow-panel);
-}
-html .vell-assistant-stage-speech p {
-  font-size: 0.875rem;
-  line-height: 1.6;
-}
-html .vell-shell :is(.vell-backdrop-enter, .vell-avatar-enter) {
-  animation: apple-content-in 180ms ease-out both;
-  will-change: opacity;
-}
-html .vell-shell :is(.vell-backdrop-previous, .vell-avatar-previous) {
-  animation: apple-content-out 180ms ease-out both;
-  will-change: opacity;
-}
-@keyframes apple-content-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-html .vell-shell :is(.vell-backdrop-sweep, .vell-outfit-glow) {
-  display: none;
 }
 
 /* Fitting room keeps the stage uncluttered and groups controls in a dock. */

@@ -17,6 +17,7 @@ data/raw/
 data/cleaned/
 test-results/
 playwright-report/
+*.log
 *.tsbuildinfo
 .local/
 backups/

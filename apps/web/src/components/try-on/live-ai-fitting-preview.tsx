@@ -15,15 +15,19 @@ import { LiveAISession, type LivePhase } from "@/lib/live-ai-session";
 
 export function LiveAIFittingPreview({
   garments,
-  initialId,
+  selectedId,
+  onSelect,
   onClose,
 }: {
   garments: RackProduct[];
-  initialId?: string;
+  selectedId?: string;
+  onSelect: (id: string) => void;
   onClose: () => void;
 }) {
-  const [selectedId, setSelectedId] = useState(initialId ?? garments[0]?.id);
-  const selected = garments.find((item) => item.id === selectedId);
+  const selected =
+    garments.find((item) => item.id === selectedId) ?? garments[0];
+  const [appliedId, setAppliedId] = useState<string>();
+  const [attemptedId, setAttemptedId] = useState<string>();
   const [phase, setPhase] = useState<LivePhase>("off");
   const [message, setMessage] = useState(
     "Mở camera để kiểm tra khung hình trước khi bắt đầu.",
@@ -32,7 +36,7 @@ export function LiveAIFittingPreview({
   const [preparing, setPreparing] = useState(false);
   const [quality, setQuality] = useState("");
   const [seconds, setSeconds] = useState(0);
-  const [compare, setCompare] = useState(true);
+  const [compare, setCompare] = useState(false);
   const original = useRef<HTMLVideoElement>(null);
   const transformed = useRef<HTMLVideoElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -119,6 +123,8 @@ export function LiveAIFittingPreview({
       const reference = await garmentReference(selected, request.signal);
       if (request.signal.aborted) return;
       setPreparing(false);
+      setAppliedId(selected.id);
+      setAttemptedId(selected.id);
       await session.current?.start(reference, status.data.maxSessionSeconds);
     } catch (error) {
       if (!request.signal.aborted) {
@@ -133,27 +139,36 @@ export function LiveAIFittingPreview({
       if (!request.signal.aborted) setPreparing(false);
     }
   }
-  async function change(product: RackProduct) {
-    if (preparing || phase === "connecting" || product.id === selectedId)
+  // Serialize garment updates on the existing connection. If the rack changes
+  // during an update, the next render applies the latest choice, not a stale one.
+  useEffect(() => {
+    if (
+      phase !== "live" ||
+      preparing ||
+      !selected ||
+      selected.id === attemptedId
+    )
       return;
-    if (phase !== "live") {
-      setSelectedId(product.id);
-      return;
-    }
+    const product = selected;
     const request = new AbortController();
     preparation.current = request;
+    setAttemptedId(product.id);
     setPreparing(true);
-    try {
-      const reference = await garmentReference(product, request.signal);
-      if (request.signal.aborted) return;
-      if (await session.current?.change(reference)) setSelectedId(product.id);
-    } catch {
-      if (!request.signal.aborted)
-        setMessage("Không tải được mẫu mới; mẫu hiện tại vẫn được giữ.");
-    } finally {
-      if (!request.signal.aborted) setPreparing(false);
-    }
-  }
+    void (async () => {
+      try {
+        const reference = await garmentReference(product, request.signal);
+        if (request.signal.aborted) return;
+        if (await session.current?.change(reference)) setAppliedId(product.id);
+      } catch {
+        if (!request.signal.aborted)
+          setMessage(
+            "Không tải được mẫu mới; mẫu đang phát vẫn được giữ. Bấm thử lại.",
+          );
+      } finally {
+        if (!request.signal.aborted) setPreparing(false);
+      }
+    })();
+  }, [selected, phase, preparing, attemptedId]);
 
   return (
     <section
@@ -206,7 +221,9 @@ export function LiveAIFittingPreview({
         </p>
       )}
 
-      <div className={`ai-video-grid ${compare ? "" : "ai-output-only"}`}>
+      <div
+        className={`ai-video-grid ${compare || phase !== "live" ? "" : "ai-output-only"}`}
+      >
         <figure className="ai-original">
           <figcaption>
             Camera gốc <span>Trên thiết bị</span>
@@ -283,9 +300,9 @@ export function LiveAIFittingPreview({
           .map((g) => (
             <button
               key={g.id}
-              aria-pressed={g.id === selectedId}
+              aria-pressed={g.id === selected?.id}
               disabled={preparing || phase === "connecting"}
-              onClick={() => void change(g)}
+              onClick={() => onSelect(g.id)}
             >
               {/* Same-origin dataset images, kept separate from the user's video. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -295,8 +312,20 @@ export function LiveAIFittingPreview({
           ))}
       </div>
       <p className="ai-selected">
-        {preparing ? "Đang chuẩn bị trang phục…" : selected?.name}
+        {preparing
+          ? "Đang chuẩn bị trang phục…"
+          : `Đã chọn: ${selected?.name ?? "Chưa có trang phục"}`}
+        {phase === "live" &&
+          ` · Đang phát: ${garments.find((g) => g.id === appliedId)?.name ?? ""}`}
       </p>
+      {phase === "live" && !preparing && selected?.id !== appliedId && (
+        <button
+          className="ai-secondary"
+          onClick={() => setAttemptedId(undefined)}
+        >
+          Thử lại trang phục đã chọn
+        </button>
+      )}
       <label className="ai-consent">
         <input
           type="checkbox"
@@ -325,6 +354,7 @@ export function LiveAIFittingPreview({
           className="ai-primary"
           onClick={() => void start()}
           disabled={
+            !selected ||
             !status.data?.configured ||
             !consent ||
             !cameraReady ||
