@@ -20,8 +20,7 @@ def upgrade():
         height, weight = illustrative_measurements(row["name"], "FEMALE")
         connection.execute(
             sa.text(
-                "UPDATE vell_model_presets SET height_cm=:height, weight_kg=:weight "
-                "WHERE id=:id"
+                "UPDATE vell_model_presets SET height_cm=:height, weight_kg=:weight WHERE id=:id"
             ),
             {"height": height, "weight": weight, "id": row["id"]},
         )
@@ -39,6 +38,4 @@ def upgrade():
 
 
 def downgrade():
-    op.drop_constraint(
-        "ck_vell_female_measurement_profile", "vell_model_presets", type_="check"
-    )
+    op.drop_constraint("ck_vell_female_measurement_profile", "vell_model_presets", type_="check")

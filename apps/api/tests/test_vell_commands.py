@@ -351,10 +351,15 @@ def test_wardrobe_consultation_collects_then_selects_one_model(commands):
         db.add(roster_model)
         db.flush()
         roster_id = roster_model.id
-        db.add(WardrobeLook(
-            model_id=roster_id, look_id=f"model-{roster_id}",
-            label="Everyday studio look", categories=["everyday"], garments=[],
-        ))
+        db.add(
+            WardrobeLook(
+                model_id=roster_id,
+                look_id=f"model-{roster_id}",
+                label="Everyday studio look",
+                categories=["everyday"],
+                garments=[],
+            )
+        )
         db.commit()
 
     def consult(arguments):
@@ -407,6 +412,7 @@ def test_wardrobe_consultation_collects_then_selects_one_model(commands):
     # Follow actual utterances through parsing, command execution and persisted
     # selection. A matching response label alone does not prove the outfit changed.
     from app.modules.vell.local_voice import _consultation_arguments
+
     for utterance, category in [
         ("Every day please", "everyday"),
         ("For working out", "athletic"),
@@ -423,9 +429,12 @@ def test_wardrobe_consultation_collects_then_selects_one_model(commands):
         assert saved["conversation_state"]["view_category"] == category
         with factory() as db:
             from sqlalchemy import select
-            look = db.scalar(select(WardrobeLook).where(
-                WardrobeLook.model_id == saved["selected_model_id"],
-                WardrobeLook.look_id == saved["selected_outfit_id"],
-            ))
+
+            look = db.scalar(
+                select(WardrobeLook).where(
+                    WardrobeLook.model_id == saved["selected_model_id"],
+                    WardrobeLook.look_id == saved["selected_outfit_id"],
+                )
+            )
             assert look is not None
             assert category in look.categories

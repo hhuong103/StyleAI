@@ -13,9 +13,15 @@ from app.modules.vell.local_voice import LocalVoice
 
 def test_local_config_needs_no_paid_key(monkeypatch):
     monkeypatch.setattr(
-        voice_service, "settings",
-        replace(settings, vell_voice_enabled=True, vell_voice_provider="local",
-                openai_api_key="", openrouter_api_key=""),
+        voice_service,
+        "settings",
+        replace(
+            settings,
+            vell_voice_enabled=True,
+            vell_voice_provider="local",
+            openai_api_key="",
+            openrouter_api_key="",
+        ),
     )
     config = voice_service.public_config()
     assert config["configured"] is True
@@ -39,16 +45,29 @@ def test_local_chat_normalizes_tools_and_reuses_authorized_contract():
         assert data["think"] is False
         assert data["stream"] is False
         assert any(tool["function"]["name"] == "select_model" for tool in data["tools"])
-        return httpx.Response(200, json={"message": {
-            "content": "",
-            "tool_calls": [{"function": {
-                "name": "select_model", "arguments": {"presentation": "MALE"},
-            }}],
-        }})
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "function": {
+                                "name": "select_model",
+                                "arguments": {"presentation": "MALE"},
+                            }
+                        }
+                    ],
+                }
+            },
+        )
 
-    result = asyncio.run(LocalVoice(httpx.MockTransport(provider)).chat(
-        [{"role": "user", "content": "Select a male model."}], None,
-    ))
+    result = asyncio.run(
+        LocalVoice(httpx.MockTransport(provider)).chat(
+            [{"role": "user", "content": "Select a male model."}],
+            None,
+        )
+    )
     assert result["tool_calls"][0]["function"]["name"] == "select_model"
     assert json.loads(result["tool_calls"][0]["function"]["arguments"]) == {"presentation": "MALE"}
 
@@ -56,7 +75,10 @@ def test_local_chat_normalizes_tools_and_reuses_authorized_contract():
 def test_local_model_missing_reports_actionable_error():
     transport = httpx.MockTransport(lambda _: httpx.Response(404))
     with pytest.raises(AppError) as error:
-        asyncio.run(LocalVoice(transport).chat(
-            [{"role": "user", "content": "Hello"}], None,
-        ))
+        asyncio.run(
+            LocalVoice(transport).chat(
+                [{"role": "user", "content": "Hello"}],
+                None,
+            )
+        )
     assert error.value.code == "VOICE_LOCAL_NOT_READY"

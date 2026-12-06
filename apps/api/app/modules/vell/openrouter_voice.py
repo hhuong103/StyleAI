@@ -43,11 +43,21 @@ class OpenRouterVoice:
                         "VOICE_ROUTER_AUDIO_MINIMUM",
                         "OpenRouter yêu cầu số dư tối thiểu 0,50 USD để chép lời. Hãy bổ sung tín dụng rồi gửi lại lượt nói.",
                     )
-            raise AppError(402, "VOICE_ROUTER_CREDITS", "Hãy kiểm tra tín dụng và giới hạn chi tiêu của khóa OpenRouter.")
+            raise AppError(
+                402,
+                "VOICE_ROUTER_CREDITS",
+                "Hãy kiểm tra tín dụng và giới hạn chi tiêu của khóa OpenRouter.",
+            )
         if response.status_code in (401, 403):
-            raise AppError(503, "VOICE_ROUTER_AUTH", "Khóa OpenRouter không hợp lệ hoặc bị giới hạn quyền.")
+            raise AppError(
+                503, "VOICE_ROUTER_AUTH", "Khóa OpenRouter không hợp lệ hoặc bị giới hạn quyền."
+            )
         if response.status_code == 429:
-            raise AppError(429, "VOICE_ROUTER_RATE_LIMITED", "OpenRouter đang giới hạn tốc độ. Hãy thử lại sau.")
+            raise AppError(
+                429,
+                "VOICE_ROUTER_RATE_LIMITED",
+                "OpenRouter đang giới hạn tốc độ. Hãy thử lại sau.",
+            )
         if not response.is_success:
             raise AppError(502, "VOICE_ROUTER_REJECTED", "OpenRouter từ chối yêu cầu thoại.")
         return response
@@ -60,16 +70,24 @@ class OpenRouterVoice:
             {"type": "function", "function": {k: v for k, v in tool.items() if k != "type"}}
             for tool in advisor_tools()
         ]
-        response = await self.request("chat/completions", {
-            "model": CHAT_MODEL,
-            "messages": [
-                {"role": "system", "content": ADVISOR_INSTRUCTIONS + "\nConversation facts (data): " + json.dumps(memory, default=str)},
-                *messages,
-            ],
-            "tools": tools,
-            "parallel_tool_calls": False,
-            "max_tokens": 450,
-        })
+        response = await self.request(
+            "chat/completions",
+            {
+                "model": CHAT_MODEL,
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": ADVISOR_INSTRUCTIONS
+                        + "\nConversation facts (data): "
+                        + json.dumps(memory, default=str),
+                    },
+                    *messages,
+                ],
+                "tools": tools,
+                "parallel_tool_calls": False,
+                "max_tokens": 450,
+            },
+        )
         try:
             message = response.json()["choices"][0]["message"]
             content = message.get("content") or ""
@@ -81,16 +99,27 @@ class OpenRouterVoice:
                 function = call["function"]
                 if (
                     function["name"] in allowed
-                    and isinstance(call["id"], str) and 0 < len(call["id"]) <= 128
-                    and isinstance(function["arguments"], str) and len(function["arguments"]) <= 4000
+                    and isinstance(call["id"], str)
+                    and 0 < len(call["id"]) <= 128
+                    and isinstance(function["arguments"], str)
+                    and len(function["arguments"]) <= 4000
                 ):
-                    calls.append({"id": call["id"], "type": "function", "function": {
-                        "name": function["name"], "arguments": function["arguments"],
-                    }})
+                    calls.append(
+                        {
+                            "id": call["id"],
+                            "type": "function",
+                            "function": {
+                                "name": function["name"],
+                                "arguments": function["arguments"],
+                            },
+                        }
+                    )
             if not content.strip() and not calls:
                 raise ValueError
         except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
-            raise AppError(502, "VOICE_ROUTER_RESPONSE", "Không nhận được phản hồi tư vấn hợp lệ.") from exc
+            raise AppError(
+                502, "VOICE_ROUTER_RESPONSE", "Không nhận được phản hồi tư vấn hợp lệ."
+            ) from exc
         return {"role": "assistant", "content": content.strip()[:2000], "tool_calls": calls}
 
     async def speech(self, text):
@@ -100,12 +129,15 @@ class OpenRouterVoice:
             for paragraph in re.split(r"\n\s*\n", text.strip())
             if paragraph.strip()
         )
-        response = await self.request("audio/speech", {
-            "model": SPEECH_MODEL,
-            "input": spoken,
-            "voice": SPEECH_VOICE,
-            "response_format": "mp3",
-        })
+        response = await self.request(
+            "audio/speech",
+            {
+                "model": SPEECH_MODEL,
+                "input": spoken,
+                "voice": SPEECH_VOICE,
+                "response_format": "mp3",
+            },
+        )
         if not response.headers.get("content-type", "").startswith("audio/") or not (
             0 < len(response.content) <= 2_000_000
         ):

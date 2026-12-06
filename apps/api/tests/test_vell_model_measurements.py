@@ -28,9 +28,7 @@ def test_all_male_measurements_follow_one_approved_profile():
 
 
 def test_male_measurements_are_stable_for_the_same_model():
-    assert illustrative_measurements("Alex", "MALE") == illustrative_measurements(
-        "Alex", "MALE"
-    )
+    assert illustrative_measurements("Alex", "MALE") == illustrative_measurements("Alex", "MALE")
 
 
 def test_all_female_measurements_follow_one_approved_profile():
@@ -60,6 +58,6 @@ def test_all_female_measurements_follow_one_approved_profile():
 
 
 def test_female_measurements_are_stable_for_the_same_model():
-    assert illustrative_measurements(
+    assert illustrative_measurements("Han Seo-yeon", "FEMALE") == illustrative_measurements(
         "Han Seo-yeon", "FEMALE"
-    ) == illustrative_measurements("Han Seo-yeon", "FEMALE")
+    )

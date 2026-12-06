@@ -212,9 +212,7 @@ def user_from_request(request: Request, db: Session) -> User | None:
     return user
 
 
-def optional_user(
-    request: Request, db: Session = Depends(get_db, scope="function")
-) -> User | None:
+def optional_user(request: Request, db: Session = Depends(get_db, scope="function")) -> User | None:
     return user_from_request(request, db)
 
 

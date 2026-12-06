@@ -42,6 +42,7 @@ from app.modules.vell.worker import run_once
 
 def test_model_measurements_survive_list_and_detail_serialization(studio):
     from app.modules.vell.domain_models import ModelPreset
+
     client, factory, _, _, models, _ = studio
     model_id = models[0]["model_id"]
     with factory() as db:
@@ -159,7 +160,7 @@ def studio(tmp_path, monkeypatch):
                 json={
                     "name": f"Test {presentation}",
                     "presentation": presentation,
-                        "display_age": 25 if presentation == "FEMALE" else 35,
+                    "display_age": 25 if presentation == "FEMALE" else 35,
                     "asset_key": f"uploads/test-{index}.png",
                     "license_note": "Test-only generated fixture; no real person.",
                 },

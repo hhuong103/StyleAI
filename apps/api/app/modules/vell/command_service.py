@@ -1,7 +1,5 @@
 import hashlib
 
-from app.modules.vell.wardrobe import consult_wardrobe
-
 from pydantic import ValidationError
 from sqlalchemy import select
 
@@ -22,6 +20,7 @@ from app.modules.vell.domain_models import (
 )
 from app.modules.vell.domain_schemas import BoundTryOnInput, RecommendationInput
 from app.modules.vell.schemas import TryOnResult
+from app.modules.vell.wardrobe import consult_wardrobe
 
 
 def finish(db, row, status, **data):

@@ -1,4 +1,5 @@
 """Stable fictional profile measurements, not measurements inferred from images."""
+
 import hashlib
 
 MALE_MEASUREMENT_PROFILES = (

@@ -95,7 +95,9 @@ def consult_wardrobe(db, row, args, user, key):
                 f"your {category} request. Would you prefer a male or female model?"
             )
         else:
-            presentation = prefs["model_presentation"].lower().replace("androgynous", "gender-neutral")
+            presentation = (
+                prefs["model_presentation"].lower().replace("androgynous", "gender-neutral")
+            )
             question = (
                 f"I couldn't find a {presentation} VELL model with age details for "
                 f"your {category} request. Would you prefer another model presentation?"
@@ -116,7 +118,9 @@ def consult_wardrobe(db, row, args, user, key):
     terms = [*colors, prefs.get("style"), prefs.get("occasion")]
 
     def matches(term, description):
-        return bool(term and re.search(rf"\b{re.escape(term.casefold())}\b", description.casefold()))
+        return bool(
+            term and re.search(rf"\b{re.escape(term.casefold())}\b", description.casefold())
+        )
 
     def score(look):
         description = " ".join([look.label, *look.garments, *look.categories]).casefold()
@@ -124,7 +128,11 @@ def consult_wardrobe(db, row, args, user, key):
 
     eligible = [candidate for candidate in presets if candidate.id in looks_by_model]
     nearest_age = min(abs(candidate.display_age - target_age) for candidate in eligible)
-    nearest = [candidate for candidate in eligible if abs(candidate.display_age - target_age) == nearest_age]
+    nearest = [
+        candidate
+        for candidate in eligible
+        if abs(candidate.display_age - target_age) == nearest_age
+    ]
     preset = max(nearest, key=lambda candidate: max(map(score, looks_by_model[candidate.id])))
     looks = looks_by_model[preset.id]
 
@@ -134,13 +142,18 @@ def consult_wardrobe(db, row, args, user, key):
     recommendation = f"I've selected a {category} outfit for {preset.name}."
     recommendation += (
         f" I've selected a {preset.presentation.lower()} model aged {preset.display_age}"
-        + (", the closest available age for this category." if preset.display_age != target_age
-           else ", matching your age.")
+        + (
+            ", the closest available age for this category."
+            if preset.display_age != target_age
+            else ", matching your age."
+        )
     )
     if detail:
         detail = re.sub(
             r"\b(?:black|white|beige|grey|gray|navy|blue|green|red|brown|pink|purple|ivory|sage|yellow|orange|cream|silver|gold|charcoal|olive|burgundy|lavender|camel|khaki|light|dark)\b",
-            "", detail, flags=re.IGNORECASE,
+            "",
+            detail,
+            flags=re.IGNORECASE,
         )
         detail = " ".join(detail.split())
         if detail:
@@ -148,7 +161,9 @@ def consult_wardrobe(db, row, args, user, key):
     if category != "all":
         recommendation += f" This look is listed under {category}, the category you requested."
     else:
-        recommendation += f" This look is listed for {preset.name}, whose catalog age is {preset.display_age}."
+        recommendation += (
+            f" This look is listed for {preset.name}, whose catalog age is {preset.display_age}."
+        )
     refs = [{"id": look.look_id, "source": "illustrative"} for look in looks]
     saved = memory.patch(
         db,

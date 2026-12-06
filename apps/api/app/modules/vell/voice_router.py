@@ -112,8 +112,11 @@ class ToolTurn(BaseModel):
 
 class ChatTurn(BaseModel):
     conversation_id: UUID | None = None
-    messages: list[Annotated[UserTurn | AssistantTurn | ToolTurn, Field(discriminator="role")]] = Field(
-        min_length=1, max_length=24,
+    messages: list[Annotated[UserTurn | AssistantTurn | ToolTurn, Field(discriminator="role")]] = (
+        Field(
+            min_length=1,
+            max_length=24,
+        )
     )
 
 
@@ -124,25 +127,38 @@ class SpeechTurn(BaseModel):
 def require_routed_voice(user: User, action: str):
     voice_service.check_config()
     if not voice_service.uses_turns():
-        raise AppError(409, "VOICE_TRANSPORT_CHANGED", "HĂ£y táº£i láº¡i VELL Ä‘á»ƒ má»Ÿ cháº¿ Ä‘á»™ thoáº¡i hiá»‡n táº¡i.")
+        raise AppError(
+            409,
+            "VOICE_TRANSPORT_CHANGED",
+            "HĂ£y táº£i láº¡i VELL Ä‘á»ƒ má»Ÿ cháº¿ Ä‘á»™ thoáº¡i hiá»‡n táº¡i.",
+        )
     voice_service.limit(f"{user.id}:openrouter:{action}", per_minute=16, per_hour=100)
 
 
 @router.post("/openrouter/transcribe", response_model=Envelope[dict])
 @router.post("/turns/transcribe", response_model=Envelope[dict])
 async def transcribe(
-    body: RecordedTurn, request: Request, user: User = Depends(current_user),
+    body: RecordedTurn,
+    request: Request,
+    user: User = Depends(current_user),
     db: Session = Depends(get_db, scope="function"),
 ):
     require_routed_voice(user, "transcribe")
     preferences = (
         ConversationRepository(db).owned(body.conversation_id, user.id).fashion_preferences
-        if body.conversation_id else None
+        if body.conversation_id
+        else None
     )
     prompt = transcription_prompt(preferences)
-    return result(request, await run_in_threadpool(
-        local_transcribe, body.data, body.format, prompt=prompt,
-    ))
+    return result(
+        request,
+        await run_in_threadpool(
+            local_transcribe,
+            body.data,
+            body.format,
+            prompt=prompt,
+        ),
+    )
 
 
 @router.post("/openrouter/chat", response_model=Envelope[dict])
@@ -156,7 +172,8 @@ async def chat(
     require_routed_voice(user, "chat")
     memory = (
         snapshot(db, ConversationRepository(db).owned(body.conversation_id, user.id))
-        if body.conversation_id else None
+        if body.conversation_id
+        else None
     )
     messages = []
     for turn in body.messages:

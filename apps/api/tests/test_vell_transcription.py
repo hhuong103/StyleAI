@@ -1,4 +1,5 @@
 """Exercise audio decoding and the decoder contract without downloading a model."""
+
 import base64
 import io
 import wave
@@ -28,8 +29,12 @@ def test_contextual_decoder_preserves_recognized_answer_and_silence(monkeypatch,
         assert options["condition_on_previous_text"] is False
         return iter([SimpleNamespace(text=transcript)] if transcript else []), None
 
-    monkeypatch.setattr(local_transcription, "load_model", lambda: SimpleNamespace(transcribe=decode))
+    monkeypatch.setattr(
+        local_transcription, "load_model", lambda: SimpleNamespace(transcribe=decode)
+    )
     result = local_transcription.transcribe(
-        base64.b64encode(buffer.getvalue()).decode(), "wav", prompt=prompt,
+        base64.b64encode(buffer.getvalue()).decode(),
+        "wav",
+        prompt=prompt,
     )
     assert result == {"text": transcript}

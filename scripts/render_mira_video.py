@@ -1,11 +1,10 @@
 """Render Mira's photographic cutout through eight 2D poses as alpha VP9."""
 import math
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import cv2
 import numpy as np
-
 
 DEST = Path(__file__).resolve().parents[1] / "apps/web/public/images/vell-assistant/mira-video"
 WIDTH, HEIGHT, FPS = 512, 640, 24

@@ -16,6 +16,7 @@ router = APIRouter(prefix="/stylist", tags=["Stylist"])
 @router.get("/photo-try-on/status")
 def photo_status(request: Request):
     from app.core.config import settings
+
     return result(request, {"configured": bool(settings.fashn_api_key)})
 
 

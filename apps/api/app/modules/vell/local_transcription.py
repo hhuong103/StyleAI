@@ -33,8 +33,9 @@ def load_model():
 
 def transcription_prompt(preferences: dict | None) -> str | None:
     preferences = preferences or {}
-    if (preferences.get("outfit_category") not in (None, "all")
-            and preferences.get("model_presentation") not in ("MALE", "FEMALE")):
+    if preferences.get("outfit_category") not in (None, "all") and preferences.get(
+        "model_presentation"
+    ) not in ("MALE", "FEMALE"):
         # Supply vocabulary, not an instruction to choose an answer. Both
         # alternatives must be represented equally; silence stays silence.
         return "Fashion consultation. Gender: male or female. Male. Female."
@@ -60,7 +61,8 @@ def transcribe(data: str, format: str, *, prompt: str | None = None) -> dict:
             model = load_model()
         except Exception as exc:
             raise AppError(
-                503, "VOICE_STT_NOT_READY",
+                503,
+                "VOICE_STT_NOT_READY",
                 "Model nhận dạng trên máy chủ chưa sẵn sàng. Hãy kiểm tra tải model Whisper.",
             ) from exc
         try:
@@ -73,13 +75,16 @@ def transcribe(data: str, format: str, *, prompt: str | None = None) -> dict:
                         chunk = converted.to_ndarray().reshape(-1)
                         samples += chunk.size
                         if samples > 25 * 16000:
-                            raise AppError(422, "VOICE_AUDIO_TOO_LONG", "Hãy gửi đoạn ghi âm ngắn hơn 25 giây.")
+                            raise AppError(
+                                422, "VOICE_AUDIO_TOO_LONG", "Hãy gửi đoạn ghi âm ngắn hơn 25 giây."
+                            )
                         chunks.append(chunk)
                 for converted in resampler.resample(None):
                     chunks.append(converted.to_ndarray().reshape(-1))
             audio = (
                 np.concatenate(chunks).astype(np.float32) / 32768.0
-                if chunks else np.empty(0, dtype=np.float32)
+                if chunks
+                else np.empty(0, dtype=np.float32)
             )
         except AppError:
             raise
@@ -91,13 +96,19 @@ def transcribe(data: str, format: str, *, prompt: str | None = None) -> dict:
             return {"text": ""}
         try:
             segments, _ = model.transcribe(
-                audio, language="en", beam_size=5, vad_filter=True,
-                condition_on_previous_text=False, initial_prompt=prompt,
+                audio,
+                language="en",
+                beam_size=5,
+                vad_filter=True,
+                condition_on_previous_text=False,
+                initial_prompt=prompt,
                 temperature=0,
             )
             text = " ".join(segment.text.strip() for segment in segments).strip()[:2000]
         except Exception as exc:
-            raise AppError(503, "VOICE_STT_FAILED", "Không chép lời được lượt nói. Hãy thử lại.") from exc
+            raise AppError(
+                503, "VOICE_STT_FAILED", "Không chép lời được lượt nói. Hãy thử lại."
+            ) from exc
         return {"text": text}
     finally:
         _gate.release()

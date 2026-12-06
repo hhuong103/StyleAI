@@ -1,4 +1,5 @@
 """Populate fictional model profile measurements."""
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -12,14 +13,17 @@ depends_on = None
 
 def upgrade():
     connection = op.get_bind()
-    for row in connection.execute(sa.text(
-        "SELECT id, name, presentation FROM vell_model_presets"
-    )).mappings():
+    for row in connection.execute(
+        sa.text("SELECT id, name, presentation FROM vell_model_presets")
+    ).mappings():
         height, weight = illustrative_measurements(row["name"], row["presentation"])
-        connection.execute(sa.text(
-            "UPDATE vell_model_presets SET height_cm=COALESCE(height_cm,:height), "
-            "weight_kg=COALESCE(weight_kg,:weight) WHERE id=:id"
-        ), {"height": height, "weight": weight, "id": row["id"]})
+        connection.execute(
+            sa.text(
+                "UPDATE vell_model_presets SET height_cm=COALESCE(height_cm,:height), "
+                "weight_kg=COALESCE(weight_kg,:weight) WHERE id=:id"
+            ),
+            {"height": height, "weight": weight, "id": row["id"]},
+        )
 
 
 def downgrade():

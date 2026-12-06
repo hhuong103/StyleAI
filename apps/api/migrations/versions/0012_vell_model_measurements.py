@@ -1,4 +1,5 @@
 """Optional declared measurements for illustrative models."""
+
 import sqlalchemy as sa
 from alembic import op
 

@@ -18,6 +18,7 @@ _lock = threading.Lock()
 def uses_openrouter():
     return bool(settings.openrouter_api_key)
 
+
 def uses_local():
     return settings.vell_voice_provider == "local"
 
@@ -29,6 +30,7 @@ def uses_turns():
 def get_turn_provider():
     if uses_local():
         from app.modules.vell.local_voice import LocalVoice
+
         return LocalVoice()
     return OpenRouterVoice()
 
@@ -44,13 +46,21 @@ def uses_cloud_chat():
 async def chat(messages, memory):
     # Intake is resolved from the actual user turn before provider-generated tools.
     from app.modules.vell.local_voice import _consultation_arguments
+
     if messages and messages[-1].get("role") == "user":
         args = _consultation_arguments(str(messages[-1].get("content", "")), memory)
         if args:
-            return {"role": "assistant", "content": "", "tool_calls": [{
-                "id": str(uuid.uuid4()), "type": "function",
-                "function": {"name": "consult_wardrobe", "arguments": json.dumps(args)},
-            }]}
+            return {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "type": "function",
+                        "function": {"name": "consult_wardrobe", "arguments": json.dumps(args)},
+                    }
+                ],
+            }
     provider = OpenRouterVoice() if uses_cloud_chat() else get_turn_provider()
     try:
         timeout = 75 if uses_local() and not uses_cloud_chat() else 28
@@ -58,8 +68,9 @@ async def chat(messages, memory):
         # Provider tools are proposals, never evidence of what the user said.
         # An unrecognized utterance used to let the LLM invent a category (often
         # formal), which then persisted across all subsequent age/gender turns.
-        last_user = next((str(m.get("content", "")) for m in reversed(messages)
-                          if m.get("role") == "user"), "")
+        last_user = next(
+            (str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), ""
+        )
         evidence = _consultation_arguments(last_user, memory)
         saved = (memory or {}).get("fashion_preferences") or {}
         for call in response.get("tool_calls") or []:
@@ -67,16 +78,28 @@ async def chat(messages, memory):
             if function.get("name") in {"consult_wardrobe", "update_style_brief"}:
                 # Only replay user-derived facts or already persisted answers.
                 # Never accept invented age, gender or occasion from inference.
-                allowed = evidence if evidence is not None else {
-                    k: saved[k] for k in ("model_presentation", "age_group", "outfit_category", "height_cm", "weight_kg")
-                    if saved.get(k)
-                }
+                allowed = (
+                    evidence
+                    if evidence is not None
+                    else {
+                        k: saved[k]
+                        for k in (
+                            "model_presentation",
+                            "age_group",
+                            "outfit_category",
+                            "height_cm",
+                            "weight_kg",
+                        )
+                        if saved.get(k)
+                    }
+                )
                 function["name"] = "consult_wardrobe"
                 function["arguments"] = json.dumps(allowed)
         return response
     except TimeoutError as exc:
         raise AppError(
-            504, "VOICE_CHAT_TIMEOUT",
+            504,
+            "VOICE_CHAT_TIMEOUT",
             "Mira chưa trả lời kịp. Hãy gửi lại một yêu cầu ngắn hơn.",
         ) from exc
 
@@ -111,9 +134,21 @@ def public_config():
         "transcription_provider": "local_faster_whisper" if routed else "openai",
         "transcription_model": settings.vell_stt_model if routed else "gpt-4o-mini-transcribe",
         "language": "en",
-        "chat_provider": "openrouter" if uses_cloud_chat() else "ollama" if uses_local() else "openai",
-        "model": CHAT_MODEL if uses_cloud_chat() else settings.vell_local_llm_model if uses_local() else settings.vell_voice_model,
-        "voice": SPEECH_VOICE if uses_neural_speech() else "en-us+f3" if uses_local() else settings.vell_voice_voice,
+        "chat_provider": "openrouter"
+        if uses_cloud_chat()
+        else "ollama"
+        if uses_local()
+        else "openai",
+        "model": CHAT_MODEL
+        if uses_cloud_chat()
+        else settings.vell_local_llm_model
+        if uses_local()
+        else settings.vell_voice_model,
+        "voice": SPEECH_VOICE
+        if uses_neural_speech()
+        else "en-us+f3"
+        if uses_local()
+        else settings.vell_voice_voice,
         "turn_detection": "manual" if routed else "semantic_vad",
         "interrupt_response": not routed,
         "authentication_required": True,

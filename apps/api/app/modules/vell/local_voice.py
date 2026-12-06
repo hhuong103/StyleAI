@@ -36,23 +36,46 @@ when explicitly requested. Keep replies easy to understand when spoken.
 def _tools_for_turn(tools, messages):
     """Limit CPU prompt size without removing any supported website command."""
     user_text = " ".join(
-        str(row.get("content", ""))
-        for row in messages
-        if row.get("role") == "user"
+        str(row.get("content", "")) for row in messages if row.get("role") == "user"
     ).lower()
     names: set[str] = set()
     groups = {
         "consult_wardrobe": (
-            "outfit", "wear", "style", "fashion", "occasion", "color", "budget",
-            "model", "male", "female", "man", "woman", "travel", "date", "party",
-            "formal", "casual", "street", "athletic", "sleep",
+            "outfit",
+            "wear",
+            "style",
+            "fashion",
+            "occasion",
+            "color",
+            "budget",
+            "model",
+            "male",
+            "female",
+            "man",
+            "woman",
+            "travel",
+            "date",
+            "party",
+            "formal",
+            "casual",
+            "street",
+            "athletic",
+            "sleep",
         ),
         "recommend_outfits": ("verified catalog", "catalog shopping", "real products"),
         "select_model": ("select model", "choose model", "male model", "female model"),
         "get_studio_context": ("this", "current", "selected", "try", "change", "replace", "keep"),
         "request_try_on": ("try on", "try it", "wear it"),
         "start_virtual_tryon": ("try on", "try it", "wear it"),
-        "contextual_outfit_action": ("second", "third", "current", "this", "change", "replace", "keep"),
+        "contextual_outfit_action": (
+            "second",
+            "third",
+            "current",
+            "this",
+            "change",
+            "replace",
+            "keep",
+        ),
         "replace_garment": ("change", "replace", "swap", "keep"),
         "get_outfit_price": ("price", "cost", "how much"),
         "get_product_link": ("buy", "purchase", "product link", "shop link"),
@@ -90,8 +113,30 @@ def _consultation_arguments(text, memory):
         explicit["model_presentation"] = "MALE"
 
     category_terms = {
-        "everyday": ("everyday", "every day", "daily", "casual", "coffee", "cafe", "travel", "shopping", "errands"),
-        "athletic": ("athletic", "sport", "workout", "working out", "gym", "exercise", "running", "jogging", "yoga", "fitness", "tennis"),
+        "everyday": (
+            "everyday",
+            "every day",
+            "daily",
+            "casual",
+            "coffee",
+            "cafe",
+            "travel",
+            "shopping",
+            "errands",
+        ),
+        "athletic": (
+            "athletic",
+            "sport",
+            "workout",
+            "working out",
+            "gym",
+            "exercise",
+            "running",
+            "jogging",
+            "yoga",
+            "fitness",
+            "tennis",
+        ),
         "sleep": ("sleep", "sleeping", "sleepwear", "pajama", "pyjama", "bedtime", "going to bed"),
         "formal": ("formal", "office", "business", "interview", "wedding"),
         "party": ("party", "celebration", "night out", "birthday"),
@@ -107,8 +152,11 @@ def _consultation_arguments(text, memory):
             for term in terms:
                 for match in re.finditer(rf"\b{re.escape(term)}s?\b", clause):
                     mentioned = True
-                    prefix = clause[:match.start()]
-                    if not re.search(r"\b(?:not|no|don't|do not|avoid|except|without|than|of)\b[^,;.!?]*$", prefix):
+                    prefix = clause[: match.start()]
+                    if not re.search(
+                        r"\b(?:not|no|don't|do not|avoid|except|without|than|of)\b[^,;.!?]*$",
+                        prefix,
+                    ):
                         categories.add(category)
     if len(categories) == 1:
         explicit["outfit_category"] = categories.pop()
@@ -127,9 +175,7 @@ def _consultation_arguments(text, memory):
     age = re.search(r"\b(?:i am|i'm|aged?|age is)\s*(?:a\s+)?(\d{2})\b", lowered)
     age_years = re.search(r"\b(\d{2})\s*(?:years? old|yo)\b", lowered)
     age_answer = re.fullmatch(r"[\s,.]*(\d{2})(?:[\s,]+(?:female|male|woman|man))?[\s.!]*", lowered)
-    decade = re.search(
-        r"\b(twenties|thirties|forties|fifties|sixties|\d{2}s)\b", lowered
-    )
+    decade = re.search(r"\b(twenties|thirties|forties|fifties|sixties|\d{2}s)\b", lowered)
     if age_range:
         explicit["age_group"] = f"{age_range.group(1)}-{age_range.group(2)}"
     elif age:
@@ -139,7 +185,13 @@ def _consultation_arguments(text, memory):
     elif age_answer:
         explicit["age_group"] = age_answer.group(1)
     elif decade:
-        words = {"twenties": "20s", "thirties": "30s", "forties": "40s", "fifties": "50s", "sixties": "60s"}
+        words = {
+            "twenties": "20s",
+            "thirties": "30s",
+            "forties": "40s",
+            "fifties": "50s",
+            "sixties": "60s",
+        }
         explicit["age_group"] = words.get(decade.group(1), decade.group(1))
 
     height = re.search(r"\b(\d{3}(?:\.\d+)?)\s*(?:cm|centimeters?|centimetres?)\b", lowered)
@@ -165,11 +217,13 @@ def _consultation_arguments(text, memory):
     # change a confirmed occasion while collecting a different required fact.
     # Explicit changes ("actually formal", "an outfit for formal") still work.
     awaiting_details = saved.get("outfit_category") not in (None, "all") and (
-        saved.get("model_presentation") not in ("MALE", "FEMALE")
-        or not saved.get("age_group")
+        saved.get("model_presentation") not in ("MALE", "FEMALE") or not saved.get("age_group")
     )
-    if (awaiting_details and explicit.get("outfit_category") != saved.get("outfit_category")
-            and re.fullmatch(r"\s*(?:everyday|athletic|sleep|formal|party|street)[.!?\s]*", lowered)):
+    if (
+        awaiting_details
+        and explicit.get("outfit_category") != saved.get("outfit_category")
+        and re.fullmatch(r"\s*(?:everyday|athletic|sleep|formal|party|street)[.!?\s]*", lowered)
+    ):
         explicit.pop("outfit_category", None)
     color_answers = re.findall(
         r"\b(black|white|beige|grey|gray|navy|blue|green|red|brown|pink|purple|ivory|sage|yellow|orange|cream|silver|gold)\b",
@@ -181,7 +235,14 @@ def _consultation_arguments(text, memory):
         explicit["colors"] = []
     arguments = {
         key: saved[key]
-        for key in ("model_name", "model_presentation", "age_group", "outfit_category", "height_cm", "weight_kg")
+        for key in (
+            "model_name",
+            "model_presentation",
+            "age_group",
+            "outfit_category",
+            "height_cm",
+            "weight_kg",
+        )
         if saved.get(key)
     }
     if saved.get("colors") is not None:
@@ -192,13 +253,16 @@ def _consultation_arguments(text, memory):
         arguments.pop("model_name", None)
     arguments.update(explicit)
     core = ("model_name", "model_presentation", "age_group", "outfit_category")
-    active = bool(explicit) or (bool(arguments) and not (
-        (arguments.get("model_name") or arguments.get("model_presentation"))
-        and arguments.get("age_group")
-        and arguments.get("height_cm")
-        and arguments.get("weight_kg")
-        and arguments.get("outfit_category")
-    ))
+    active = bool(explicit) or (
+        bool(arguments)
+        and not (
+            (arguments.get("model_name") or arguments.get("model_presentation"))
+            and arguments.get("age_group")
+            and arguments.get("height_cm")
+            and arguments.get("weight_kg")
+            and arguments.get("outfit_category")
+        )
+    )
     return arguments if active and any(arguments.get(key) for key in core) else None
 
 
@@ -221,7 +285,10 @@ def _tool_result_reply(message):
             return f"I found {found} for {model}. The first matching look is selected in VELL."
         return f"I found matching VELL outfits for {model}. The first look is selected."
     if status == "no_matching_model":
-        return str(result.get("next_question") or "I couldn't find a matching VELL model. Which other model would you like?")
+        return str(
+            result.get("next_question")
+            or "I couldn't find a matching VELL model. Which other model would you like?"
+        )
     if status == "no_matching_outfits":
         return "I couldn't find an outfit in that category for the selected model. Which other category would you like?"
     return None
@@ -236,7 +303,11 @@ class LocalVoice(OpenRouterVoice):
         if direct_reply:
             return {"role": "assistant", "content": direct_reply, "tool_calls": []}
         latest_user = next(
-            (str(row.get("content", "")) for row in reversed(messages) if row.get("role") == "user"),
+            (
+                str(row.get("content", ""))
+                for row in reversed(messages)
+                if row.get("role") == "user"
+            ),
             "",
         )
         arguments = _consultation_arguments(latest_user, memory)
@@ -244,14 +315,16 @@ class LocalVoice(OpenRouterVoice):
             return {
                 "role": "assistant",
                 "content": "",
-                "tool_calls": [{
-                    "id": str(uuid.uuid4()),
-                    "type": "function",
-                    "function": {
-                        "name": "consult_wardrobe",
-                        "arguments": json.dumps(arguments),
-                    },
-                }],
+                "tool_calls": [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "type": "function",
+                        "function": {
+                            "name": "consult_wardrobe",
+                            "arguments": json.dumps(arguments),
+                        },
+                    }
+                ],
             }
         return await super().chat(messages, memory)
 
@@ -267,10 +340,9 @@ class LocalVoice(OpenRouterVoice):
             if message.get("role") == "system":
                 message["content"] = LOCAL_ADVISOR_INSTRUCTIONS
             if message.get("tool_calls"):
-                tool_names.update({
-                    call["id"]: call["function"]["name"]
-                    for call in message["tool_calls"]
-                })
+                tool_names.update(
+                    {call["id"]: call["function"]["name"] for call in message["tool_calls"]}
+                )
                 message["tool_calls"] = [
                     {
                         "type": "function",
@@ -309,37 +381,69 @@ class LocalVoice(OpenRouterVoice):
                 )
         except httpx.TimeoutException as exc:
             raise AppError(
-                504, "VOICE_CHAT_TIMEOUT",
+                504,
+                "VOICE_CHAT_TIMEOUT",
                 "Model Mira trên máy chưa trả lời kịp trong 70 giây. Hãy kiểm tra dịch vụ Ollama.",
             ) from exc
         except httpx.HTTPError as exc:
-            raise AppError(503, "VOICE_LOCAL_UNREACHABLE", "Model Mira trên máy chưa phản hồi. Hãy kiểm tra dịch vụ Ollama.") from exc
+            raise AppError(
+                503,
+                "VOICE_LOCAL_UNREACHABLE",
+                "Model Mira trên máy chưa phản hồi. Hãy kiểm tra dịch vụ Ollama.",
+            ) from exc
         if not response.is_success:
-            raise AppError(503, "VOICE_LOCAL_NOT_READY", "Model Mira chưa sẵn sàng. Hãy kiểm tra model Ollama đã tải.")
+            raise AppError(
+                503,
+                "VOICE_LOCAL_NOT_READY",
+                "Model Mira chưa sẵn sàng. Hãy kiểm tra model Ollama đã tải.",
+            )
         try:
             message = response.json()["message"]
             calls = []
             for call in message.get("tool_calls", []):
                 function = call["function"]
-                calls.append({
-                    "id": str(uuid.uuid4()), "type": "function",
-                    "function": {"name": function["name"], "arguments": json.dumps(function["arguments"])},
-                })
-            return httpx.Response(200, json={"choices": [{"message": {
-                "content": message.get("content", ""), "tool_calls": calls,
-            }}]})
+                calls.append(
+                    {
+                        "id": str(uuid.uuid4()),
+                        "type": "function",
+                        "function": {
+                            "name": function["name"],
+                            "arguments": json.dumps(function["arguments"]),
+                        },
+                    }
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": message.get("content", ""),
+                                "tool_calls": calls,
+                            }
+                        }
+                    ]
+                },
+            )
         except (KeyError, ValueError, TypeError) as exc:
-            raise AppError(502, "VOICE_LOCAL_RESPONSE", "Model Mira trả về phản hồi không hợp lệ.") from exc
+            raise AppError(
+                502, "VOICE_LOCAL_RESPONSE", "Model Mira trả về phản hồi không hợp lệ."
+            ) from exc
 
     async def speech(self, text):
         def synthesize():
             try:
                 response = subprocess.run(
                     ["espeak-ng", "--stdout", "-v", "en-us+f3", "-s", "155"],
-                    input=text.encode(), capture_output=True, timeout=20, check=True,
+                    input=text.encode(),
+                    capture_output=True,
+                    timeout=20,
+                    check=True,
                 )
             except (OSError, subprocess.SubprocessError) as exc:
-                raise AppError(503, "VOICE_LOCAL_SPEECH", "Không tạo được giọng đọc trên máy.") from exc
+                raise AppError(
+                    503, "VOICE_LOCAL_SPEECH", "Không tạo được giọng đọc trên máy."
+                ) from exc
             if not response.stdout.startswith(b"RIFF"):
                 raise AppError(502, "VOICE_LOCAL_SPEECH", "Âm thanh trên máy không hợp lệ.")
             return {"audio": base64.b64encode(response.stdout).decode(), "mime_type": "audio/wav"}
