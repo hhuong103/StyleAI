@@ -5,6 +5,13 @@ import { voiceCommandSchemas } from "../src/components/vell/assistant/voice-comm
 import { withSpokenWardrobeCategory } from "../src/components/vell/assistant/style-brief";
 
 for (const [utterance, expected] of [
+  ["could you suggest me an outfit for sporty", "athletic"],
+  ["An outfit for activewear", "athletic"],
+  ["An outfit for stargazing", "all"],
+  ["could you suggest me an outfit for a party", "party"],
+  ["Could you suggest a casual outfit for a party?", "party"],
+  ["I need formal clothes for a birthday party", "party"],
+  ["I want a comfortable outfit", "formal"],
   ["Something for coffee", "everyday"],
   ["I want to travel", "everyday"],
   ["An outfit for working out", "athletic"],
@@ -134,7 +141,9 @@ async function mockVoice(page: Page, mode = "normal", initialBrief = {}) {
         result = {
           ...result,
           status: "clarification_required",
-          next_question: "How old are you, or what age range should I use?",
+          next_question: memory.fashion_preferences.model_presentation
+            ? "How old are you, or what age range should I use?"
+            : "Should I match outfits for male or female?",
         };
       } else if (name === "select_model") {
         const list = (
@@ -428,11 +437,36 @@ async function event(page: Page, value: object) {
   );
 }
 
-for (const gender of ["male", "female"]) {
-  test(`Gender reply ${gender} speaks the age question on the first turn`, async ({
+for (const intake of [
+  { text: "male", category: "everyday", gender: "MALE" },
+  { text: "female", category: "everyday", gender: "FEMALE" },
+  {
+    text: "could you suggest me an outfit for a party",
+    category: "party",
+    gender: null,
+  },
+  {
+    text: "Actually an everyday outfit",
+    category: "everyday",
+    gender: null,
+    typed: true,
+  },
+]) {
+  test(`Intake reply ${intake.text} speaks only the missing question`, async ({
     page,
   }) => {
-    await mockVoice(page, "normal", { outfit_category: "everyday" });
+    await mockVoice(
+      page,
+      "normal",
+      intake.typed
+        ? { outfit_category: "formal" }
+        : intake.gender
+          ? { outfit_category: "everyday" }
+          : {},
+    );
+    const expectedQuestion = intake.gender
+      ? "How old are you, or what age range should I use?"
+      : `For your ${intake.category} outfit. Should I match outfits for male or female?`;
     await page.route("**/api/v1/vell/voice/config", (route) =>
       route.fulfill({
         json: {
@@ -471,11 +505,11 @@ for (const gender of ["male", "female"]) {
       expect(route.request().postDataJSON().conversation_id).toBe(
         "00000000-0000-4000-8000-000000000001",
       );
-      return route.fulfill({ json: { data: { text: gender } } });
+      return route.fulfill({ json: { data: { text: intake.text } } });
     });
     await page.route("**/api/v1/vell/voice/turns/chat", (route) => {
       expect(route.request().postDataJSON().messages.at(-1).content).toBe(
-        gender,
+        intake.text,
       );
       return route.fulfill({
         json: {
@@ -489,8 +523,10 @@ for (const gender of ["male", "female"]) {
                 function: {
                   name: "consult_wardrobe",
                   arguments: JSON.stringify({
-                    outfit_category: "everyday",
-                    model_presentation: gender.toUpperCase(),
+                    outfit_category: intake.category,
+                    ...(intake.gender
+                      ? { model_presentation: intake.gender }
+                      : {}),
                   }),
                 },
               },
@@ -507,16 +543,28 @@ for (const gender of ["male", "female"]) {
     const assistant = await open(page);
     await expect(assistant).toHaveAttribute("data-state", "speaking");
     await page.evaluate(() => (window as any).voiceHarness.audio.onended());
-    await assistant.getByRole("button", { name: "Start speaking" }).click();
-    await assistant.getByRole("button", { name: "Send message" }).click();
+    if (intake.typed) {
+      await assistant
+        .getByLabel("Type a message or correct what Mira heard")
+        .fill(intake.text);
+      await assistant
+        .getByRole("button", { name: "Send text", exact: true })
+        .click();
+    } else {
+      await assistant.getByRole("button", { name: "Start speaking" }).click();
+      await assistant.getByRole("button", { name: "Send message" }).click();
+    }
     await expect(assistant.getByLabel("Mira transcript")).toHaveText(
-      "How old are you, or what age range should I use?",
+      expectedQuestion,
     );
-    await expect(assistant.getByLabel("Your last voice message")).toHaveCount(0);
-    expect(transcriptions).toBe(1);
-    expect(spoken.at(-1)).toBe(
-      "How old are you, or what age range should I use?",
+    await expect(assistant.getByLabel("Your last voice message")).toHaveText(
+      `You said: ${intake.text}`,
     );
+    await expect(assistant.getByLabel("Understood occasion")).toContainText(
+      intake.category,
+    );
+    expect(transcriptions).toBe(intake.typed ? 0 : 1);
+    expect(spoken.at(-1)).toBe(expectedQuestion);
   });
 }
 

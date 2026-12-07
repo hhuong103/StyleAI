@@ -10,6 +10,19 @@ import pytest
 from app.modules.vell import local_transcription
 
 
+def test_occasion_prompt_is_balanced_and_does_not_reinforce_previous_formal():
+    initial = local_transcription.transcription_prompt({})
+    saved = local_transcription.transcription_prompt(
+        {
+            "outfit_category": "formal",
+            "model_presentation": "MALE",
+        }
+    )
+    assert initial == saved
+    for keyword in ["everyday", "every day", "athletic", "sleep", "street", "party", "formal"]:
+        assert keyword in initial
+
+
 @pytest.mark.parametrize("transcript", ["Male.", "Female.", ""])
 def test_contextual_decoder_preserves_recognized_answer_and_silence(monkeypatch, transcript):
     buffer = io.BytesIO()

@@ -1,0 +1,182 @@
+[
+  {
+    "text": "Could you suggest me an outfit for sporty?",
+    "category": "athletic"
+  },
+  {
+    "text": "I'm hitting the gym after lunch",
+    "category": "athletic"
+  },
+  {
+    "text": "Something for a Pilates session",
+    "category": "athletic"
+  },
+  {
+    "text": "I need active-wear for working out",
+    "category": "athletic"
+  },
+  {
+    "text": "Give me a street-style look",
+    "category": "street"
+  },
+  {
+    "text": "Something with an urban style",
+    "category": "street"
+  },
+  {
+    "text": "An outfit for the skate park",
+    "category": "street"
+  },
+  {
+    "text": "I'm heading to a hip-hop dance class",
+    "category": "street"
+  },
+  {
+    "text": "We're going clubbing tonight",
+    "category": "party"
+  },
+  {
+    "text": "Something for my friend's birthday bash",
+    "category": "party"
+  },
+  {
+    "text": "A casual outfit for the office party",
+    "category": "party"
+  },
+  {
+    "text": "Something for a wedding after-party",
+    "category": "party"
+  },
+  {
+    "text": "An outfit for New Year’s Eve",
+    "category": "party"
+  },
+  {
+    "text": "I want pajamas for a slumber party",
+    "category": "sleep"
+  },
+  {
+    "text": "What should I wear to a pajama party?",
+    "category": "sleep"
+  },
+  {
+    "text": "I'm getting ready for bed",
+    "category": "sleep"
+  },
+  {
+    "text": "Something for lounging at home",
+    "category": "sleep"
+  },
+  {
+    "text": "Can you suggest PJs?",
+    "category": "sleep"
+  },
+  {
+    "text": "An outfit for running errands",
+    "category": "everyday"
+  },
+  {
+    "text": "Something for a coffee date",
+    "category": "everyday"
+  },
+  {
+    "text": "I'm meeting friends for brunch",
+    "category": "everyday"
+  },
+  {
+    "text": "What should I wear to the airport?",
+    "category": "everyday"
+  },
+  {
+    "text": "A laid-back outfit for the café",
+    "category": "everyday"
+  },
+  {
+    "text": "Something business-casual",
+    "category": "formal"
+  },
+  {
+    "text": "An outfit for a job interview",
+    "category": "formal"
+  },
+  {
+    "text": "A black-tie look for a gala",
+    "category": "formal"
+  },
+  {
+    "text": "Clothes for a client meeting",
+    "category": "formal"
+  },
+  {
+    "text": "A formal dinner outfit",
+    "category": "formal"
+  },
+  {
+    "text": "I don't know what to wear for a party",
+    "category": "party"
+  },
+  {
+    "text": "I don't want formal, I want sporty",
+    "category": "athletic"
+  },
+  {
+    "text": "Party instead of formal",
+    "category": "party"
+  },
+  {
+    "text": "Sleepwear rather than partywear",
+    "category": "sleep"
+  },
+  {
+    "text": "Not for the gym, for a birthday party",
+    "category": "party"
+  },
+  {
+    "text": "Not a party",
+    "category": "all"
+  },
+  {
+    "text": "Party or gym",
+    "category": "all"
+  },
+  {
+    "text": "A wedding or a night out",
+    "category": "all"
+  },
+  {
+    "text": "Formal or party",
+    "category": "all"
+  },
+  {
+    "text": "I need a sporty look for a birthday party",
+    "category": "party"
+  },
+  {
+    "text": "A streetwear look for a job interview",
+    "category": "formal"
+  },
+  {
+    "text": "A comfortable outfit",
+    "category": null
+  },
+  {
+    "text": "A red dress",
+    "category": null
+  },
+  {
+    "text": "A club sandwich",
+    "category": null
+  },
+  {
+    "text": "A sleepy puppy",
+    "category": null
+  },
+  {
+    "text": "Apart from that, thanks",
+    "category": null
+  },
+  {
+    "text": "I need it tonight",
+    "category": null
+  }
+]

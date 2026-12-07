@@ -178,6 +178,32 @@
   color: #f2dfca;
   font-size: 12px;
 }
+
+.mira-understood {
+  padding: 8px 12px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mira-understood p {
+  margin: 4px 0;
+}
+.mira-understood label {
+  display: block;
+  margin: 8px 0 4px;
+}
+.mira-understood form > div {
+  display: flex;
+  gap: 6px;
+}
+.mira-understood input {
+  min-width: 0;
+  width: 100%;
+  padding: 6px;
+}
+.mira-understood button {
+  flex-shrink: 0;
+  padding: 6px;
+}
 .mira-voice-options summary {
   cursor: pointer;
   padding: 8px 0 2px;
@@ -403,7 +429,12 @@
 
 .vell-assistant[data-chat-expanded="false"]
   .mira-conversation
-  > :is(.vell-assistant-stage-speech, .mira-voice-options, .mira-tool-result) {
+  > :is(
+    .vell-assistant-stage-speech,
+    .mira-voice-options,
+    .mira-tool-result,
+    .mira-understood
+  ) {
   display: none;
 }
 

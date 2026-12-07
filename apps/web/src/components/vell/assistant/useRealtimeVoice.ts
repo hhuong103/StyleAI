@@ -85,6 +85,7 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [readyToReply, setReadyToReply] = useState(false);
   const recordAction = useRef<(() => void) | null>(null);
+  const textAction = useRef<((text: string) => Promise<void>) | null>(null);
   const [microphone, setMicrophone] = useState(false);
   const [speaker, setSpeaker] = useState(true);
   const [subtitle, setSubtitle] = useState("");
@@ -246,6 +247,7 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
       clearTimeout(duration);
       clearTimeout(recordTimer);
       recordAction.current = null;
+      textAction.current = null;
       if (recorder?.state === "recording") recorder.stop();
       stream?.getTracks().forEach((track) => {
         track.onended = null;
@@ -671,30 +673,43 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
         };
         let busy = false;
         let stopping = false;
-        const runTurn = async (blob: Blob) => {
+        const runTurn = async (input: Blob | string) => {
           busy = true;
+          setReadyToReply(false);
           turnDeadline = AbortSignal.timeout(105000);
           setState("THINKING");
           setMessage("Mira is transcribing…");
           try {
-            if (!blob.size || blob.size > 1_450_000)
-              throw new Error(
-                "The recording is empty or too large. Try a shorter sentence.",
+            let text: string;
+            if (typeof input === "string") {
+              text = input.trim();
+              if (!text || text.length > 2000)
+                throw new Error("Enter a message of up to 2000 characters.");
+            } else {
+              const blob = input;
+              if (!blob.size || blob.size > 1_450_000)
+                throw new Error(
+                  "The recording is empty or too large. Try a shorter sentence.",
+                );
+              const encoded = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () =>
+                  resolve(String(reader.result).split(",")[1]);
+                reader.onerror = () =>
+                  reject(new Error("The recording could not be read."));
+                reader.readAsDataURL(blob);
+              });
+              if (!current()) return;
+              const transcription = await endpoint<{ text: string }>(
+                "transcribe",
+                {
+                  data: encoded,
+                  format: mime.startsWith("audio/webm") ? "webm" : "m4a",
+                  conversation_id: memory?.memory?.session_id,
+                },
               );
-            const encoded = await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () =>
-                resolve(String(reader.result).split(",")[1]);
-              reader.onerror = () =>
-                reject(new Error("The recording could not be read."));
-              reader.readAsDataURL(blob);
-            });
-            if (!current()) return;
-            const { text } = await endpoint<{ text: string }>("transcribe", {
-              data: encoded,
-              format: mime.startsWith("audio/webm") ? "webm" : "m4a",
-              conversation_id: memory?.memory?.session_id,
-            });
+              text = transcription.text;
+            }
             if (!current()) return;
             if (!text)
               throw new Error(
@@ -737,6 +752,7 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
                     triedOn = true;
                   }
                   setState("WORKING");
+                  const previousCategory = styleBrief.outfit_category;
                   const execution = await executeAdvisorTool(
                     name,
                     // Turn-based intake is resolved on the server from this
@@ -768,7 +784,13 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
                     typeof result.next_question === "string" &&
                     result.next_question.trim()
                   )
-                    followUpQuestion = result.next_question.trim();
+                    followUpQuestion =
+                      (name === "consult_wardrobe" &&
+                      styleBrief.outfit_category &&
+                      styleBrief.outfit_category !== "all" &&
+                      styleBrief.outfit_category !== previousCategory
+                        ? `For your ${styleBrief.outfit_category} outfit. `
+                        : "") + result.next_question.trim();
                   if (typeof result.job_id === "string")
                     watchJob(result.job_id);
                   if (
@@ -856,6 +878,11 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
             busy = false;
             turnDeadline = undefined;
           }
+        };
+        textAction.current = async (text) => {
+          if (!current() || busy || stopping || recorder?.state === "recording")
+            return;
+          await runTurn(text);
         };
         recordAction.current = async () => {
           if (!current() || busy || stopping) return;
@@ -1349,6 +1376,7 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
     provider,
     recording,
     recordTurn: () => recordAction.current?.(),
+    sendText: (text: string) => textAction.current?.(text),
     end,
     toggleMicrophone: () => setMicrophone(session.current?.mute() || false),
     toggleSpeaker,

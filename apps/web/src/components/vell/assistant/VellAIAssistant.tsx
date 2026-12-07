@@ -27,9 +27,13 @@ export function VellAIAssistant({
   outfitKey: string;
 }) {
   const [expanded, setExpanded] = useState(true);
+  const [draft, setDraft] = useState("");
   const voice = useRealtimeVoice(bridge);
   const { state, active, microphone, speaker, subtitle, message } = voice;
   const speaking = state === "SPEAKING" && voice.audioPlaying && speaker;
+  const lastUser = [...voice.transcript]
+    .reverse()
+    .find((turn) => turn.role === "user");
   const canReply =
     active &&
     !voice.playbackBlocked &&
@@ -195,6 +199,50 @@ export function VellAIAssistant({
           <p className="mira-notice" role="status">
             {message}
           </p>
+        )}
+        {active && (
+          <div className="mira-understood">
+            {lastUser && (
+              <p aria-label="Your last voice message">
+                You said: {lastUser.text}
+              </p>
+            )}
+            {voice.brief.outfit_category &&
+              voice.brief.outfit_category !== "all" && (
+                <p aria-label="Understood occasion">
+                  Occasion: <strong>{voice.brief.outfit_category}</strong>
+                </p>
+              )}
+            {voice.turnMode && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!canReply || voice.recording || !draft.trim()) return;
+                  void voice.sendText(draft);
+                  setDraft("");
+                }}
+              >
+                <label htmlFor="mira-message">
+                  Type a message or correct what Mira heard
+                </label>
+                <div>
+                  <input
+                    id="mira-message"
+                    value={draft}
+                    maxLength={2000}
+                    onChange={(event) => setDraft(event.target.value)}
+                    placeholder="Actually, an everyday outfit"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!canReply || voice.recording || !draft.trim()}
+                  >
+                    Send text
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         )}
         {active && (
           <details className="mira-voice-options">

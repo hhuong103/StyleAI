@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { occasionCategory } from "./occasion-intent";
 export const styleBriefSchema = z
   .object({
     height_cm: z.number().finite().min(100).max(250).nullish(),
@@ -51,62 +52,16 @@ export function withSpokenWardrobeCategory(
     Array.isArray(args)
   )
     return args;
-  const terms: Record<string, string> = {
-    everyday: "everyday",
-    "every day": "everyday",
-    daily: "everyday",
-    casual: "everyday",
-    coffee: "everyday",
-    cafe: "everyday",
-    travel: "everyday",
-    athletic: "athletic",
-    gym: "athletic",
-    workout: "athletic",
-    "working out": "athletic",
-    exercise: "athletic",
-    sport: "athletic",
-    sports: "athletic",
-    sleep: "sleep",
-    sleeping: "sleep",
-    sleepwear: "sleep",
-    pajama: "sleep",
-    pyjama: "sleep",
-    pajamas: "sleep",
-    formal: "formal",
-    office: "formal",
-    business: "formal",
-    interview: "formal",
-    wedding: "formal",
-    party: "party",
-    celebration: "party",
-    "night out": "party",
-    birthday: "party",
-    street: "street",
-    streetwear: "street",
-  };
-  const categories = new Set<string>();
-  let mentioned = false;
-  for (const clause of transcript
-    .toLowerCase()
-    .split(/[,;.!?]|\b(?:but|instead|rather)\b/)) {
-    for (const [term, category] of Object.entries(terms)) {
-      for (const match of clause.matchAll(new RegExp(`\\b${term}s?\\b`, "g"))) {
-        mentioned = true;
-        const prefix = clause.slice(0, match.index);
-        if (
-          !/\b(?:not|no|don't|do not|avoid|except|without|than|of)\b[^,;.!?]*$/.test(
-            prefix,
-          )
-        )
-          categories.add(category);
-      }
-    }
-  }
-  if (categories.size !== 1 && mentioned)
+  const category = occasionCategory(transcript);
+  if (category !== null) return { ...args, outfit_category: category };
+  if (
+    /\b(?:for\s+(?:a|an|the|my)\s+|going to\s+|occasion\b|(?:outfit|clothes|clothing|something|wear)\s+for\b)/i.test(
+      transcript,
+    ) &&
+    !/\b(?:save|buy|price|link|keep|replace|try on)\b/i.test(transcript)
+  )
     return { ...args, outfit_category: "all" };
-  if (categories.size !== 1)
-    return brief.outfit_category
-      ? { ...args, outfit_category: brief.outfit_category }
-      : args;
-  return { ...args, outfit_category: [...categories][0] };
+  return brief.outfit_category
+    ? { ...args, outfit_category: brief.outfit_category }
+    : args;
 }

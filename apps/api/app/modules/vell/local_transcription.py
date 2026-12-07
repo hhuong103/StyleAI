@@ -39,7 +39,13 @@ def transcription_prompt(preferences: dict | None) -> str | None:
         # Supply vocabulary, not an instruction to choose an answer. Both
         # alternatives must be represented equally; silence stays silence.
         return "Fashion consultation. Gender: male or female. Male. Female."
-    return None
+    # Balanced vocabulary helps distinguish short occasion answers without
+    # priming recognition toward the category from a previous consultation.
+    return (
+        "Fashion outfit consultation. Occasions: everyday, every day, casual; "
+        "athletic, sporty, sports, gym; sleep, sleeping, pajamas; "
+        "street, streetwear; party, birthday; formal, office, wedding."
+    )
 
 
 def transcribe(data: str, format: str, *, prompt: str | None = None) -> dict:

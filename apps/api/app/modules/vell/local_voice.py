@@ -11,7 +11,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.modules.vell.advisor import grounded_recommendation
+from app.modules.vell.advisor import ADVISOR_INSTRUCTIONS, grounded_recommendation
+from app.modules.vell.occasion_intent import occasion_category
 from app.modules.vell.openrouter_voice import OpenRouterVoice
 
 LOCAL_ADVISOR_INSTRUCTIONS = """
@@ -21,11 +22,14 @@ model, garment, price, brand, URL, stock state or AI result. Only describe data
 returned by a tool. A queued try-on is pending, not complete. Never retry an
 action automatically. Tool calls request authorized backend services; they do
 not directly mutate data. For a studio consultation collect model presentation,
-age, and outfit category. Ask about the dressing occasion first, then the user's
+age, and outfit category. Ask about the dressing occasion only if unknown, then the user's
 gender (male or female), then age, height in centimeters, and weight in kilograms.
 Ask one missing fact per turn. Recommend only when all five facts are known.
 Do not ask about color or mention colors in your recommendation.
-Map the occasion to a VELL category.
+Extract every explicit fact from each utterance, not just the answer you expected.
+Map the occasion to a VELL category. "Suggest an outfit for a party" supplies
+category party: do not ask the occasion again. A casual outfit for a party is
+still party. Preserve known facts across follow-ups; ask only what is missing.
 Do not ask for budget. Use consult_wardrobe for this consultation,
 get_studio_context before current-selection actions, request_try_on only after
 an explicit try-on request, and the matching price/link/save/replace tool only
@@ -90,7 +94,7 @@ def _tools_for_turn(tools, messages):
 
 
 def _consultation_arguments(text, memory):
-    """Merge explicit facts from this turn with the persisted three-part brief."""
+    """Merge explicit facts from this turn with the persisted consultation brief."""
     lowered = text.lower()
     saved = (memory or {}).get("fashion_preferences") or {}
     # Whisper can transcribe the one-word answer "male" as its homophone
@@ -112,67 +116,27 @@ def _consultation_arguments(text, memory):
     elif re.search(r"\b(male|man|men)\b", lowered):
         explicit["model_presentation"] = "MALE"
 
-    category_terms = {
-        "everyday": (
-            "everyday",
-            "every day",
-            "daily",
-            "casual",
-            "coffee",
-            "cafe",
-            "travel",
-            "shopping",
-            "errands",
-        ),
-        "athletic": (
-            "athletic",
-            "sport",
-            "workout",
-            "working out",
-            "gym",
-            "exercise",
-            "running",
-            "jogging",
-            "yoga",
-            "fitness",
-            "tennis",
-        ),
-        "sleep": ("sleep", "sleeping", "sleepwear", "pajama", "pyjama", "bedtime", "going to bed"),
-        "formal": ("formal", "office", "business", "interview", "wedding"),
-        "party": ("party", "celebration", "night out", "birthday"),
-        "street": ("street", "streetwear"),
-        "all": ("all categories", "any category"),
-    }
-    # Resolve positive mentions, not the first dictionary keyword. A rejected
-    # occasion ("not formal") must never become the selected occasion.
-    categories = set()
-    mentioned = False
-    for clause in re.split(r"[,;.!?]|\b(?:but|instead|rather)\b", lowered):
-        for category, terms in category_terms.items():
-            for term in terms:
-                for match in re.finditer(rf"\b{re.escape(term)}s?\b", clause):
-                    mentioned = True
-                    prefix = clause[: match.start()]
-                    if not re.search(
-                        r"\b(?:not|no|don't|do not|avoid|except|without|than|of)\b[^,;.!?]*$",
-                        prefix,
-                    ):
-                        categories.add(category)
-    if len(categories) == 1:
-        explicit["outfit_category"] = categories.pop()
-    elif mentioned:
-        # Ambiguous or entirely rejected occasions need a fresh clarification.
-        explicit["outfit_category"] = "all"
+    category = occasion_category(text)
+    if category is not None:
+        explicit["outfit_category"] = category
     elif re.search(
-        r"\b(?:outfit|clothes|clothing|wear|dressing|occasion|going to|something for)\b",
+        r"\b(?:for\s+(?:a|an|the|my)\s+|going to\s+|occasion\b|"
+        r"(?:outfit|clothes|clothing|something|wear)\s+for\b)",
         lowered,
     ) and not re.search(r"\b(?:save|buy|price|link|keep|replace|try on)\b", lowered):
-        # A new clothing request with an unknown occasion must not inherit the
-        # previous occasion or fall through to a provider's default choice.
+        # A new event needs clarification; clothing refinements retain context.
+        explicit["outfit_category"] = "all"
+    elif not saved.get("outfit_category") and re.search(
+        r"\b(?:outfit|clothes|clothing|wear|dressing)\b", lowered
+    ):
         explicit["outfit_category"] = "all"
 
     age_range = re.search(r"\b(\d{2})\s*(?:-|to)\s*(\d{2})\b", lowered)
-    age = re.search(r"\b(?:i am|i'm|aged?|age is)\s*(?:a\s+)?(\d{2})\b", lowered)
+    age = re.search(
+        r"\b(?:i am|i'm|aged?|age is)\s*(?:a\s+)?(\d{2})\b"
+        r"(?!\s*(?:kg|kilograms?|kilos?|cm|centimeters?|centimetres?|m|meters?|metres?)\b)",
+        lowered,
+    )
     age_years = re.search(r"\b(\d{2})\s*(?:years? old|yo)\b", lowered)
     age_answer = re.fullmatch(r"[\s,.]*(\d{2})(?:[\s,]+(?:female|male|woman|man))?[\s.!]*", lowered)
     decade = re.search(r"\b(twenties|thirties|forties|fifties|sixties|\d{2}s)\b", lowered)
@@ -212,17 +176,18 @@ def _consultation_arguments(text, memory):
         elif saved.get("height_cm") and not saved.get("weight_kg") and 25 <= value <= 350:
             explicit["weight_kg"] = value
             explicit.pop("age_group", None)
-    # During a gender/age follow-up, a lone category word is ambiguous. In
-    # particular, STT can confuse "female" with "formal". Do not silently
-    # change a confirmed occasion while collecting a different required fact.
-    # Explicit changes ("actually formal", "an outfit for formal") still work.
-    awaiting_details = saved.get("outfit_category") not in (None, "all") and (
-        saved.get("model_presentation") not in ("MALE", "FEMALE") or not saved.get("age_group")
-    )
+    # Only "formal" is a known STT confusion for a gender answer. The old
+    # blanket guard discarded valid corrections such as "party" and "sleep",
+    # keeping a stale formal category throughout the rest of the consultation.
+    # Explicit event changes ("actually formal", "for formal") still work.
     if (
-        awaiting_details
-        and explicit.get("outfit_category") != saved.get("outfit_category")
-        and re.fullmatch(r"\s*(?:everyday|athletic|sleep|formal|party|street)[.!?\s]*", lowered)
+        awaiting_gender
+        and saved.get("outfit_category") != "formal"
+        and explicit.get("outfit_category") == "formal"
+        and re.fullmatch(
+            r"\s*(?:(?:i am|i'm|i’m)(?:\s+a)?\s+)?formal(?:\s+please)?[.!?,\s]*",
+            lowered,
+        )
     ):
         explicit.pop("outfit_category", None)
     color_answers = re.findall(
@@ -338,7 +303,12 @@ class LocalVoice(OpenRouterVoice):
         for row in payload["messages"]:
             message = dict(row)
             if message.get("role") == "system":
-                message["content"] = LOCAL_ADVISOR_INSTRUCTIONS
+                # Shorten instructions, not the appended conversation facts.
+                # Replacing the whole system message erased the saved brief on
+                # every Ollama fallback turn, allowing repeated intake questions.
+                message["content"] = str(message.get("content", "")).replace(
+                    ADVISOR_INSTRUCTIONS, LOCAL_ADVISOR_INSTRUCTIONS, 1
+                )
             if message.get("tool_calls"):
                 tool_names.update(
                     {call["id"]: call["function"]["name"] for call in message["tool_calls"]}

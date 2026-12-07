@@ -19,6 +19,182 @@ from app.modules.vell.voice_provider import OpenAIRealtimeProvider
 SDP = "v=0\r\no=- 123 1 IN IP4 127.0.0.1\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
 
 
+@pytest.mark.parametrize("saved_category", [None, "formal"])
+@pytest.mark.parametrize("word", ["sporty", "sportswear", "activewear", "training"])
+def test_sporty_intent_never_inherits_formal(saved_category, word):
+    from app.modules.vell.local_voice import _consultation_arguments
+
+    saved = {"outfit_category": saved_category} if saved_category else {}
+    args = _consultation_arguments(
+        f"could you suggest me an outfit for {word}", {"fashion_preferences": saved}
+    )
+    assert args["outfit_category"] == "athletic"
+
+
+@pytest.mark.parametrize("category", ["party", "sleep", "athletic", "everyday", "street"])
+def test_short_occasion_correction_overrides_formal_during_intake(category):
+    from app.modules.vell.local_voice import _consultation_arguments
+
+    args = _consultation_arguments(category, {"fashion_preferences": {"outfit_category": "formal"}})
+    assert args["outfit_category"] == category
+
+
+def test_unknown_new_event_does_not_silently_select_formal():
+    from app.modules.vell.local_voice import _consultation_arguments
+
+    args = _consultation_arguments(
+        "could you suggest me an outfit for stargazing",
+        {"fashion_preferences": {"outfit_category": "formal"}},
+    )
+    assert args["outfit_category"] == "all"
+
+
+def test_ollama_receives_saved_conversation_facts_on_followup():
+    from app.modules.vell.advisor import ADVISOR_INSTRUCTIONS
+    from app.modules.vell.local_voice import LOCAL_ADVISOR_INSTRUCTIONS
+
+    saved = {"outfit_category": "party", "model_presentation": "FEMALE", "age_group": "28"}
+
+    def handler(request):
+        payload = json.loads(request.content)
+        system = payload["messages"][0]["content"]
+        assert LOCAL_ADVISOR_INSTRUCTIONS in system
+        assert ADVISOR_INSTRUCTIONS not in system
+        assert json.loads(system.split("Conversation facts (data): ", 1)[1]) == {
+            "fashion_preferences": saved
+        }
+        return httpx.Response(200, json={"message": {"content": "For your party look."}})
+
+    provider = LocalVoice(httpx.MockTransport(handler))
+    asyncio.run(
+        provider.request(
+            "chat/completions",
+            {
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": ADVISOR_INSTRUCTIONS
+                        + "\nConversation facts (data): "
+                        + json.dumps(
+                            {
+                                "fashion_preferences": saved,
+                            }
+                        ),
+                    },
+                    {"role": "user", "content": "What did I tell you so far?"},
+                ],
+                "tools": [],
+            },
+        )
+    )
+
+
+@pytest.mark.parametrize("saved", [{}, {"outfit_category": None}])
+def test_intake_recovers_first_utterance_when_memory_is_missing(saved):
+    messages = [
+        {"role": "user", "content": "could you suggest me an outfit for a party"},
+        {"role": "assistant", "content": "What occasion are you dressing for?"},
+        {"role": "user", "content": "I already told you"},
+    ]
+    result = asyncio.run(voice_service.chat(messages, {"fashion_preferences": saved}))
+    args = json.loads(result["tool_calls"][0]["function"]["arguments"])
+    assert args == {"outfit_category": "party"}
+    assert saved in ({}, {"outfit_category": None})
+
+
+def test_history_does_not_override_saved_correction_or_invent_assistant_facts():
+    result = asyncio.run(
+        voice_service.chat(
+            [
+                {"role": "user", "content": "An outfit for a party"},
+                {"role": "assistant", "content": "You are female, 25 years old"},
+                {"role": "user", "content": "male"},
+            ],
+            {"fashion_preferences": {"outfit_category": "athletic"}},
+        )
+    )
+    args = json.loads(result["tool_calls"][0]["function"]["arguments"])
+    assert args == {"outfit_category": "athletic", "model_presentation": "MALE"}
+
+
+def test_cloud_cannot_replace_validated_question_with_repeated_occasion(monkeypatch):
+    monkeypatch.setattr(voice_service, "uses_cloud_chat", lambda: True)
+
+    def unexpected_provider(*args, **kwargs):
+        pytest.fail("Validated intake questions must not be rewritten by a provider")
+
+    monkeypatch.setattr(voice_service, "OpenRouterVoice", unexpected_provider)
+    result = asyncio.run(
+        voice_service.chat(
+            [
+                {
+                    "role": "assistant",
+                    "tool_calls": [{"id": "intake", "function": {"name": "consult_wardrobe"}}],
+                },
+                {
+                    "role": "tool",
+                    "tool_call_id": "intake",
+                    "content": json.dumps(
+                        {
+                            "status": "clarification_required",
+                            "next_question": "Should I match outfits for male or female?",
+                        }
+                    ),
+                },
+            ],
+            {"fashion_preferences": {"outfit_category": "party"}},
+        )
+    )
+    assert result["content"] == "Should I match outfits for male or female?"
+    assert result["tool_calls"] == []
+
+
+@pytest.mark.parametrize(
+    "utterance",
+    [
+        "could you suggest me an outfit for a party",
+        "Could you suggest a casual outfit for a party?",
+        "I need formal clothes for a birthday party",
+    ],
+)
+def test_party_request_asks_only_missing_gender(utterance, monkeypatch):
+    from app.modules.vell import wardrobe
+    from app.modules.vell.conversation_schemas import FashionPreferences
+
+    response = asyncio.run(voice_service.chat([{"role": "user", "content": utterance}], {}))
+    args = json.loads(response["tool_calls"][0]["function"]["arguments"])
+    assert args["outfit_category"] == "party"
+    row = SimpleNamespace(fashion_preferences={}, version=0)
+    monkeypatch.setattr(wardrobe.memory, "snapshot", lambda *_: {})
+    result = wardrobe.consult_wardrobe(
+        SimpleNamespace(flush=lambda: None), row, FashionPreferences(**args), None, "test"
+    )
+    assert result["next_question"] == "Should I match outfits for male or female?"
+    assert row.fashion_preferences["outfit_category"] == "party"
+
+
+def test_followups_keep_occasion_and_extract_multiple_facts():
+    from app.modules.vell.local_voice import _consultation_arguments
+
+    memory = {"fashion_preferences": {}}
+    for text in [
+        "could you suggest me an outfit for a party",
+        "I want a comfortable outfit",
+        "I'm female, 28 years old, 165 cm tall",
+        "I am 60 kg",
+    ]:
+        args = _consultation_arguments(text, memory)
+        assert args["outfit_category"] == "party"
+        memory["fashion_preferences"].update(args)
+    assert memory["fashion_preferences"] == {
+        "outfit_category": "party",
+        "model_presentation": "FEMALE",
+        "age_group": "28",
+        "height_cm": 165,
+        "weight_kg": 60,
+    }
+
+
 @pytest.mark.parametrize(
     "text, presentation",
     [
@@ -532,7 +708,7 @@ def test_voice_transcription_routes_to_local_service(voice_client, monkeypatch):
     calls = []
 
     def local(data, format, *, prompt=None):
-        assert prompt is None
+        assert "everyday" in prompt and "formal" in prompt
         calls.append(format)
         return {"text": "Please select a male model."}
 
@@ -585,9 +761,11 @@ def test_transcription_uses_owned_pending_question(
     monkeypatch.setattr(voice_router.ConversationRepository, "owned", owned)
 
     def local(data, format, *, prompt=None):
-        assert bool(prompt) is contextual
+        assert prompt
         if contextual:
             assert "male" in prompt and "female" in prompt
+        else:
+            assert "everyday" in prompt and "formal" in prompt
         return {"text": "Male."}
 
     monkeypatch.setattr(voice_router, "local_transcribe", local)

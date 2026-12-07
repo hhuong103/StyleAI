@@ -1,6 +1,8 @@
 """Function calling uses isolated fixture products and a test-only image provider."""
 
 import asyncio
+import json
+from dataclasses import replace
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -16,6 +18,70 @@ from app.modules.auth.security import current_user
 from app.modules.vell.advisor import advisor_tools
 from app.modules.vell.domain_models import Composition, JobBinding, ModelPreset, SavedOutfit
 from app.modules.vell.worker import run_once
+
+
+def test_party_intake_http_roundtrip_preserves_context_and_next_question(commands, monkeypatch):
+    from app.modules.vell import voice_service
+
+    env, command = commands
+    client, _, _, _, _, _, memory, base = env
+    monkeypatch.setattr(
+        voice_service,
+        "settings",
+        replace(voice_service.settings, vell_voice_enabled=True, vell_voice_provider="local"),
+    )
+    voice_service._attempts.clear()
+    history = []
+    for text, question in [
+        (
+            "could you suggest me an outfit for a party",
+            "Should I match outfits for male or female?",
+        ),
+        ("female", "How old are you, or what age range should I use?"),
+        ("I am 28", "What is your height in centimeters?"),
+        ("I want a comfortable outfit", "What is your height in centimeters?"),
+        ("165 cm", "What is your weight in kilograms?"),
+    ]:
+        history.append({"role": "user", "content": text})
+        response = client.post(
+            "/api/v1/vell/voice/turns/chat",
+            json={
+                "conversation_id": memory["session_id"],
+                "messages": history,
+            },
+        )
+        assert response.status_code == 200, response.text
+        proposal = response.json()["data"]
+        call = proposal["tool_calls"][0]
+        args = json.loads(call["function"]["arguments"])
+        assert args["outfit_category"] == "party"
+        response, _ = command(call["function"]["name"], args)
+        assert response.status_code == 200, response.text
+        output = response.json()["data"]
+        assert output["next_question"] == question
+        assert client.get(base).json()["data"]["fashion_preferences"]["outfit_category"] == "party"
+        # Exercise the reply endpoint too, including providers that might
+        # otherwise restart their intake script after the tool result.
+        reply = client.post(
+            "/api/v1/vell/voice/turns/chat",
+            json={
+                "conversation_id": memory["session_id"],
+                "messages": [
+                    *history,
+                    proposal,
+                    {
+                        "role": "tool",
+                        "tool_call_id": call["id"],
+                        "content": json.dumps(
+                            {"status": output["status"], "next_question": question}
+                        ),
+                    },
+                ],
+            },
+        )
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["data"]["content"] == question
+        history.append({"role": "assistant", "content": question})
 
 
 @pytest.fixture
@@ -54,6 +120,55 @@ def test_seven_functions_are_declared_without_model_granted_consent():
         not in tools["start_virtual_tryon"]["parameters"]["properties"]
     )
     assert all(tools[name]["parameters"]["additionalProperties"] is False for name in names)
+
+
+@pytest.mark.parametrize(
+    "utterance, category",
+    [
+        ("could you suggest me an outfit for sporty", "athletic"),
+        ("could you suggest me an outfit for sleeping", "sleep"),
+        ("could you suggest me an outfit for a party", "party"),
+        ("Something for shopping", "everyday"),
+        ("Streetwear please", "street"),
+    ],
+)
+def test_new_occasion_replaces_formal_outfit_through_complete_intake(commands, utterance, category):
+    from app.modules.vell import voice_service
+    from app.modules.vell.domain_models import WardrobeLook
+    from app.modules.vell.wardrobe import install_looks
+
+    env, command = commands
+    client, factory, _, models, _, _, _, base = env
+    with factory() as db:
+        model = db.get(ModelPreset, models[1]["model_id"])
+        model.name = "Alex"
+        install_looks(db, model.id, "Alex")
+        db.commit()
+    # Start with the reported stale category, then finish every remaining fact.
+    response, _ = command("consult_wardrobe", {"outfit_category": "formal"})
+    assert response.status_code == 200
+    history = []
+    for text in [utterance, "male", "35", "180 cm", "75 kg"]:
+        saved = client.get(base).json()["data"]
+        history.append({"role": "user", "content": text})
+        proposal = asyncio.run(voice_service.chat(history, saved))
+        call = proposal["tool_calls"][0]["function"]
+        args = json.loads(call["arguments"])
+        assert args["outfit_category"] == category
+        response, _ = command(call["name"], args)
+        assert response.status_code == 200, response.text
+        result = response.json()["data"]
+        history.append({"role": "assistant", "content": result.get("next_question", "")})
+    assert result["status"] == "recommended"
+    saved = client.get(base).json()["data"]
+    assert saved["fashion_preferences"]["outfit_category"] == category
+    assert saved["conversation_state"]["view_category"] == category
+    assert saved["selected_outfit_id"] == f"alex-{category}"
+    assert f"a {category} outfit" in result["recommendation_text"]
+    with factory() as db:
+        for item in result["outfits"]:
+            look = db.get(WardrobeLook, (saved["selected_model_id"], item["id"]))
+            assert category in look.categories
 
 
 def test_select_model_uses_registered_identity_and_invalidates_old_context(commands):

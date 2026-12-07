@@ -45,7 +45,41 @@ def uses_cloud_chat():
 
 async def chat(messages, memory):
     # Intake is resolved from the actual user turn before provider-generated tools.
-    from app.modules.vell.local_voice import _consultation_arguments
+    from app.modules.vell.local_voice import _consultation_arguments, _tool_result_reply
+
+    # A provider must not replace a validated next question with its own intake
+    # script. This applies to cloud chat as well as the local adapter.
+    if messages and messages[-1].get("role") == "tool":
+        grounded = _tool_result_reply(messages[-1])
+        if grounded and messages[-1].get("tool_call_id") in {
+            call.get("id")
+            for message in messages[:-1]
+            if message.get("role") == "assistant"
+            for call in message.get("tool_calls", [])
+            if call.get("function", {}).get("name") == "consult_wardrobe"
+        }:
+            from app.modules.vell.advisor import grounded_recommendation
+
+            return grounded_recommendation(messages[-1]) or {
+                "role": "assistant",
+                "content": grounded,
+                "tool_calls": [],
+            }
+
+    # Recover user-stated facts if an earlier command was interrupted or the
+    # memory snapshot is incomplete. Assistant text is never evidence. Saved
+    # facts win over older turns; the current turn can explicitly correct them.
+    recovered = {}
+    for message in messages[:-1]:
+        if message.get("role") == "user":
+            facts = _consultation_arguments(
+                str(message.get("content", "")), {"fashion_preferences": recovered}
+            )
+            if facts:
+                recovered.update(facts)
+    saved = (memory or {}).get("fashion_preferences") or {}
+    recovered.update({key: value for key, value in saved.items() if value is not None})
+    memory = {**(memory or {}), "fashion_preferences": recovered}
 
     if messages and messages[-1].get("role") == "user":
         args = _consultation_arguments(str(messages[-1].get("content", "")), memory)
