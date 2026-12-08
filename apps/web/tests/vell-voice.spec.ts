@@ -136,7 +136,16 @@ async function mockVoice(page: Page, mode = "normal", initialBrief = {}) {
     if (request.url().endsWith("/commands")) {
       const { name, arguments: args } = input.command;
       let result: any = { command: name };
-      if (name === "consult_wardrobe") {
+      const preferences = { ...memory.fashion_preferences, ...args };
+      if (
+        name === "consult_wardrobe" &&
+        (!preferences.outfit_category ||
+          preferences.outfit_category === "all" ||
+          !["MALE", "FEMALE"].includes(preferences.model_presentation) ||
+          !preferences.age_group ||
+          !preferences.height_cm ||
+          !preferences.weight_kg)
+      ) {
         memory.fashion_preferences = { ...memory.fashion_preferences, ...args };
         result = {
           ...result,
@@ -882,7 +891,10 @@ test("Seven voice functions control the studio and report asynchronous job statu
     (
       await run("wardrobe", "consult_wardrobe", {
         model_name: "Alex",
+        model_presentation: "MALE",
         age_group: "30s",
+        height_cm: 188,
+        weight_kg: 83,
         outfit_category: "formal",
       })
     ).status,
@@ -931,7 +943,7 @@ test("Seven voice functions control the studio and report asynchronous job statu
   await assistant.getByText("Voice options", { exact: true }).click();
   await assistant
     .getByRole("checkbox", {
-      name: "Cho phép gửi ảnh model và sản phẩm đến dịch vụ thử đồ AI",
+      name: "Allow model and product images to be sent to the AI try-on service",
     })
     .check();
   const queued = await run("tryThird", "start_virtual_tryon", {
@@ -956,7 +968,7 @@ test("Seven voice functions control the studio and report asynchronous job statu
     )
     .toBe(true);
   await expect(assistant.locator(".assistant-command-receipt")).toContainText(
-    "đang chờ kiểm duyệt",
+    "The image is ready and awaiting review.",
   );
   await assistant.getByRole("button", { name: "End Conversation" }).click();
   await expect(assistant).toHaveAttribute("data-state", "disconnected");
@@ -964,6 +976,7 @@ test("Seven voice functions control the studio and report asynchronous job statu
 
 test("Voice saved outfits appear in the owned library and can be restored", async ({
   page,
+  isMobile,
 }) => {
   const model = (
     await (await page.request.get("/api/v1/vell/models")).json()
@@ -1011,8 +1024,21 @@ test("Voice saved outfits appear in the owned library and can be restored", asyn
     route.fulfill({ json: { data: { ...saved, model, outfit: null } } }),
   );
   await page.goto("/vell");
-  await page.getByRole("button", { name: "Open saved library" }).click();
-  await page
+  if (isMobile) {
+    await page
+      .getByRole("button", { name: "Open saved library", exact: true })
+      .click();
+  } else {
+    await page
+      .getByRole("button", { name: "SAVE TO LIBRARY", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "SAVED TO LIBRARY", exact: true })
+      .click();
+  }
+  const library = page.getByRole("dialog", { name: "Library", exact: true });
+  await expect(library).toBeVisible();
+  await library
     .getByRole("button", { name: "Voice library fixture · Illustrative" })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -1028,7 +1054,7 @@ test("Voice WebRTC handles real event sequence, interruption, captions and clean
   const assistant = await open(page);
   await expect(assistant).toHaveAttribute("data-state", "listening");
   await expect(
-    assistant.getByRole("button", { name: "Bật micro", exact: true }),
+    assistant.getByRole("button", { name: "Turn on microphone", exact: true }),
   ).toHaveCount(0);
   await event(page, { type: "response.created", response: { id: "r1" } });
   await event(page, { type: "output_audio_buffer.started", response_id: "r1" });
@@ -1073,14 +1099,14 @@ test("Voice WebRTC handles real event sequence, interruption, captions and clean
     await page.evaluate(() => (window as any).voiceHarness.audio.muted),
   ).toBe(true);
   await assistant
-    .getByRole("button", { name: "Bật micro", exact: true })
+    .getByRole("button", { name: "Turn on microphone", exact: true })
     .click();
   expect(
     await page.evaluate(() => (window as any).voiceHarness.track.enabled),
   ).toBe(true);
   const download = page.waitForEvent("download");
   await assistant
-    .getByRole("button", { name: "Tải transcript (2)", exact: true })
+    .getByRole("button", { name: "Download transcript (2)", exact: true })
     .click();
   expect((await download).suggestedFilename()).toBe("vell-conversation.json");
   await assistant.getByRole("button", { name: "End Conversation" }).click();
@@ -1190,9 +1216,7 @@ test("Voice refuses to simulate a session when provider configuration is missing
   );
   const assistant = await open(page);
   await expect(assistant).toHaveAttribute("data-state", "error");
-  await expect(assistant.getByRole("alert")).toContainText(
-    "chưa được cấu hình",
-  );
+  await expect(assistant.getByRole("alert")).toContainText("not configured");
   await expect(
     assistant.getByRole("button", { name: "Talk to VELL", exact: true }),
   ).toBeEnabled();
@@ -1201,7 +1225,7 @@ test("Voice refuses to simulate a session when provider configuration is missing
 test("Voice handles microphone denial", async ({ page }) => {
   await mockVoice(page, "denied");
   const assistant = await open(page);
-  await expect(assistant.getByRole("alert")).toContainText("bị từ chối");
+  await expect(assistant.getByRole("alert")).toContainText("access was denied");
 });
 
 test("Voice stops late microphone permission after end", async ({ page }) => {
@@ -1243,11 +1267,11 @@ test("Advisor tool contract preserves brief and queued job truth", async () => {
   ).toBe(false);
   const first = await executeAdvisorTool(
     "update_style_brief",
-    { occasion: "office" },
+    { occasion: "office", outfit_category: "formal" },
     {},
   );
   expect(first.result).toMatchObject({
-    next_question: "Which model would you like to see?",
+    next_question: "Should I match outfits for male or female?",
   });
   const second = await executeAdvisorTool(
     "update_style_brief",
@@ -1255,14 +1279,30 @@ test("Advisor tool contract preserves brief and queued job truth", async () => {
     first.brief,
   );
   expect(second.result).toMatchObject({
-    next_question: "What age or age range should I use for the model?",
+    next_question: "How old are you?",
   });
   const third = await executeAdvisorTool(
     "update_style_brief",
     { age_group: "30s", outfit_category: "street" },
     second.brief,
   );
-  expect(third.result).toMatchObject({ next_question: null });
+  expect(third.result).toMatchObject({
+    next_question: "What is your height in centimeters?",
+  });
+  const fourth = await executeAdvisorTool(
+    "update_style_brief",
+    { height_cm: 188 },
+    third.brief,
+  );
+  expect(fourth.result).toMatchObject({
+    next_question: "What is your weight in kilograms?",
+  });
+  const complete = await executeAdvisorTool(
+    "update_style_brief",
+    { weight_kg: 83 },
+    fourth.brief,
+  );
+  expect(complete.result).toMatchObject({ next_question: null });
   let submitted = 0;
   const bridge = {
     context: () => ({ try_on_ready: true }),
@@ -1330,7 +1370,7 @@ test("Voice disconnects on network failure and end", async ({ page }) => {
   await expect(assistant.locator("#mira-panel")).toHaveCount(0);
   await expect(figure.locator("img")).toHaveAttribute(
     "src",
-    "/images/vell-assistant/mira-stylist.webp",
+    "/images/vell-assistant/mira-video/poster.webp",
   );
   expect(await figure.boundingBox()).toEqual(figureSize);
 });

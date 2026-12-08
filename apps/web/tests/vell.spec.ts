@@ -719,25 +719,29 @@ test("Huy Tran Everyday has traced garments and direct product links", async ({
   await expect(shoes.locator("polygon")).toHaveCount(2);
 });
 
-test("each model owns a complete categorized outfit wardrobe", async ({
-  page,
-  context,
-  isMobile,
-}) => {
-  await page.goto("/vell");
-  test.setTimeout(180_000);
-  await context.route("https://www2.hm.com/**", (route) =>
-    route.fulfill({ contentType: "text/html", body: "<h1>Retailer test</h1>" }),
-  );
-  for (const name of [
-    "Alex",
-    "Minh",
-    "Marcus",
-    "Linh",
-    "Amara",
-    "Sofia",
-    "VELL Utility",
-  ]) {
+// Give each model its own image-loading and interaction budget.
+for (const name of [
+  "Alex",
+  "Minh",
+  "Marcus",
+  "Linh",
+  "Amara",
+  "Sofia",
+  "VELL Utility",
+]) {
+  test(`each model owns a complete categorized outfit wardrobe: ${name}`, async ({
+    page,
+    context,
+    isMobile,
+  }, testInfo) => {
+    await page.goto("/vell");
+    test.setTimeout(180_000);
+    await context.route("https://www2.hm.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Retailer test</h1>",
+      }),
+    );
     await page
       .getByRole("button", { name: "Choose model", exact: true })
       .click();
@@ -801,11 +805,11 @@ test("each model owns a complete categorized outfit wardrobe", async ({
     await expect(page.locator(".vell-outfit-card")).toHaveCount(6);
     if (isMobile)
       await page.getByRole("button", { name: "Close outfits" }).click();
-  }
-  await page.screenshot({
-    path: `../../docs/screenshots/vell-model-outfits-${isMobile ? "mobile" : "desktop"}.png`,
+    await page.screenshot({
+      path: testInfo.outputPath("model-outfits.png"),
+    });
   });
-});
+}
 
 test("runway purchase buttons lead to official brand product pages", async ({
   page,
