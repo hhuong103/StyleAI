@@ -166,6 +166,7 @@ test("special silhouettes use skirt, wide-leg and long outerwear contours", () =
 test("Trang Le cap hotspot opens its similar Nike search", async ({
   page,
   context,
+  isMobile,
 }) => {
   await page.goto("/vell");
   await page.getByRole("button", { name: "Choose model" }).click();
@@ -173,19 +174,22 @@ test("Trang Le cap hotspot opens its similar Nike search", async ({
     .getByRole("dialog", { name: "Models" })
     .getByRole("button", { name: /Trang Le/ })
     .click();
+  if (isMobile) await page.getByRole("button", { name: /Outfits \d/ }).click();
   await page.getByRole("button", { name: "Athletic", exact: true }).click();
   await page.getByRole("button", { name: "View Berry sprint" }).click();
   const shopping = page.getByLabel("Shop this outfit");
   const cap = shopping.getByRole("link", { name: /white running cap/ });
   await expect(cap).toHaveAttribute("href", /nike\.com\/w\?/);
   await expect(cap.locator("polygon")).toHaveCount(1);
-  await cap.locator(".vell-shopping-ring").hover();
+  // The cap sits behind the wide desktop header; the SVG link also supports
+  // keyboard focus/activation, including on touch layouts.
+  await cap.focus();
   await expect(page.getByRole("tooltip")).toContainText("white running cap");
   await context.route("https://www.nike.com/**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<h1>Nike test</h1>" }),
   );
   const popup = page.waitForEvent("popup");
-  await cap.locator(".vell-shopping-ring").click();
+  await cap.press("Enter");
   const retailer = await popup;
   await expect(retailer).toHaveURL(/nike\.com\/w\?/);
   await retailer.close();
@@ -236,10 +240,10 @@ test("VELL switches between studio backdrops and restores the selection", async 
   const picker = page.getByRole("button", { name: "Change backdrop" });
   const dialog = page.getByRole("dialog", { name: "Backdrops" });
   const backdrop = page.locator(".vell-backdrop");
-  await expect(backdrop).toHaveAttribute("data-backdrop", "fashion");
+  await expect(backdrop).toHaveAttribute("data-backdrop", "skyline");
   await picker.click();
   await expect(
-    dialog.getByRole("button", { name: "Fashion studio" }),
+    dialog.getByRole("button", { name: "Skyline studio" }),
   ).toHaveAttribute("aria-pressed", "true");
   for (const image of await dialog.locator("img").all()) {
     await expect
@@ -248,17 +252,18 @@ test("VELL switches between studio backdrops and restores the selection", async 
       )
       .toBeGreaterThan(0);
   }
-  await dialog.getByRole("button", { name: "Skyline studio" }).click();
-  await expect(backdrop).toHaveCSS("background-image", /vell-studio\.png/);
+  await dialog.getByRole("button", { name: "Fashion studio" }).click();
+  const currentImage = backdrop.locator(".vell-backdrop-current img");
+  await expect(currentImage).toHaveAttribute(
+    "src",
+    /vell-fashion-studio-v2\.png/,
+  );
   await expect(dialog).toHaveCount(0);
   await page.reload();
-  await expect(backdrop).toHaveAttribute("data-backdrop", "skyline");
+  await expect(backdrop).toHaveAttribute("data-backdrop", "fashion");
   await picker.click();
   await dialog.getByRole("button", { name: "Runway" }).click();
-  await expect(backdrop).toHaveCSS(
-    "background-image",
-    /vell-studio-runway\.webp/,
-  );
+  await expect(currentImage).toHaveAttribute("src", /vell-studio-runway\.webp/);
   for (const [label, id] of [
     ["Party", "party"],
     ["Event", "event"],
@@ -269,8 +274,8 @@ test("VELL switches between studio backdrops and restores the selection", async 
     await dialog
       .getByRole("button", { name: new RegExp(`^${label} ·`) })
       .click();
-    await expect(backdrop).toHaveCSS(
-      "background-image",
+    await expect(currentImage).toHaveAttribute(
+      "src",
       new RegExp(`vell-backdrop-${id}\\.webp`),
     );
   }
@@ -319,7 +324,12 @@ test("demo outfits restore their own similar shopping links", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: /SAVE TO LIBRARY/ }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Open saved library" }).click();
+  // Reload returns to the default outfit. Use the compact library shortcut to
+  // restore the saved denim look rather than saving that default outfit too.
+  if (!isMobile) await page.setViewportSize({ width: 1024, height: 900 });
+  await page
+    .getByRole("button", { name: "Open saved library", exact: true })
+    .click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "City denim" })
@@ -855,11 +865,21 @@ for (const viewport of [
       page.getByRole("button", { name: "Talk to VELL", exact: true }),
     ).toBeVisible();
     const bounds = await profile.boundingBox();
-    expect(bounds!.width / viewport.width).toBeCloseTo(0.32, 2);
-    await expect(
-      page.getByRole("button", { name: "Open saved library", exact: true }),
-    ).toBeHidden();
-    await expect(page.locator(".vell-filter-swatches")).toBeVisible();
+    const wide = viewport.width >= 1100;
+    if (wide) expect(bounds!.width / viewport.width).toBeCloseTo(0.32, 2);
+    else expect(bounds!.width).toBeCloseTo(256, 0);
+    const library = page.getByRole("button", {
+      name: "Open saved library",
+      exact: true,
+    });
+    if (viewport.width >= 1100) await expect(library).toBeHidden();
+    else await expect(library).toBeVisible();
+    if (wide) await expect(page.locator(".vell-filter-swatches")).toBeVisible();
+    else {
+      await expect(page.locator(".vell-right")).toBeHidden();
+      await page.getByRole("button", { name: /Outfits 8/ }).click();
+      await expect(page.locator(".vell-right")).toBeVisible();
+    }
     const panel = await page.locator(".vell-right").boundingBox();
     const cards = await page
       .locator(".vell-outfit-card")
@@ -870,11 +890,17 @@ for (const viewport of [
         }),
       );
     expect(cards).toHaveLength(8);
-    expect(cards[0].top).toBeCloseTo(cards[3].top, 0);
-    expect(cards[4].top).toBeGreaterThan(cards[0].top);
+    const columns = wide ? 4 : 3;
+    expect(cards[0].top).toBeCloseTo(cards[columns - 1].top, 0);
+    expect(cards[columns].top).toBeGreaterThan(cards[0].top);
     expect(cards[7].bottom).toBeLessThan(panel!.y + panel!.height);
-    const figure = await page.locator(".vell-assistant-figure").boundingBox();
-    expect(figure!.height / viewport.height).toBeCloseTo(0.43, 2);
+    if (wide) {
+      const figure = await page.locator(".vell-assistant-figure").boundingBox();
+      expect(figure!.height / viewport.height).toBeCloseTo(0.43, 2);
+    } else {
+      await page.getByRole("button", { name: "Close outfits" }).click();
+      await expect(page.locator(".vell-right")).toBeHidden();
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

@@ -6,6 +6,7 @@ import {
   shopeeUrl,
 } from "../src/lib/runway";
 import { shopeeSearchUrl } from "../src/lib/shopee";
+import completeRecommendation from "../../../contracts/examples/recommendation.complete.json";
 
 test("Catalog Shopee links search by the exact saved product name", () => {
   const destination = new URL(
@@ -199,7 +200,151 @@ test("Selected Waitlist pieces open the AI try-on studio", async ({
 
 test("Home, registration, stylist, replace, save and feedback persist", async ({
   page,
+  isMobile,
 }, info) => {
+  // CI's demo catalog cannot compose the requested formal interview outfit.
+  // Keep this UI journey deterministic with the complete-look contract fixture.
+  const recommendation = structuredClone(completeRecommendation.data);
+  const context = {
+    gender: "FEMALE",
+    occasion: "INTERVIEW",
+    style: "FORMAL",
+    preferred_colors: ["BLUE"],
+    budget_max_vnd: 1500000,
+  };
+  const looks = ["BEST_MATCH", "ALTERNATIVE", "EXPLORER"].map(
+    (label, index) => ({
+      ...structuredClone(recommendation.looks[0]),
+      look_id: `40000000-0000-4000-8000-00000000000${index + 1}`,
+      label,
+      budget_max_vnd: context.budget_max_vnd,
+    }),
+  );
+  const alternative = {
+    ...structuredClone(looks[0].items[0]),
+    product_id: "50000000-0000-4000-8000-000000000005",
+    variant_id: "30000000-0000-4000-8000-000000000005",
+    name: "Blue interview shirt",
+    new_look_score: 0.98,
+    new_total_price_vnd: looks[0].total_price_vnd,
+    delta_price_vnd: 0,
+  };
+  const revised = {
+    ...structuredClone(looks[0]),
+    look_id: "40000000-0000-4000-8000-000000000004",
+    revision: 2,
+    items: [alternative, ...looks[0].items.slice(1)],
+  };
+  let saved:
+    | (typeof revised & {
+        id: string;
+        is_favorite: boolean;
+        version: number;
+        created_at: string;
+        context: typeof context;
+        occasion: string;
+        style: string;
+      })
+    | undefined;
+  const reactions: {
+    id: string;
+    target_type: string;
+    target_id: string;
+    value: string;
+  }[] = [];
+  let replacements = 0;
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace("/api/v1", "");
+    const method = request.method();
+    if (path === "/recommendations" && method === "POST") {
+      expect(request.postDataJSON()).toMatchObject({
+        plan_id: expect.any(String),
+        top_k: 5,
+      });
+      await route.fulfill({
+        json: { data: { ...recommendation, context, looks } },
+      });
+    } else if (
+      path.startsWith(`/recommendations/${recommendation.recommendation_id}`)
+    ) {
+      if (path.endsWith("/alternatives")) {
+        await route.fulfill({ json: { data: [alternative] } });
+      } else if (path.endsWith("/replacements")) {
+        expect(request.postDataJSON()).toEqual({
+          slot_key: "top",
+          variant_id: alternative.variant_id,
+        });
+        replacements++;
+        await route.fulfill({ json: { data: revised } });
+      } else if (path.includes("/looks/")) {
+        await route.fulfill({
+          json: { data: path.endsWith(revised.look_id) ? revised : looks[0] },
+        });
+      } else {
+        await route.fulfill({
+          json: { data: { ...recommendation, context, looks } },
+        });
+      }
+    } else if (path === "/outfits" || path.startsWith("/outfits/")) {
+      if (method === "POST") {
+        expect(request.postDataJSON()).toEqual({ look_id: revised.look_id });
+        saved = {
+          ...structuredClone(revised),
+          id: "70000000-0000-4000-8000-000000000001",
+          is_favorite: false,
+          version: 1,
+          created_at: "2026-01-01T00:00:00Z",
+          context,
+          occasion: context.occasion,
+          style: context.style,
+        };
+      } else if (method === "PATCH") {
+        expect(request.postDataJSON()).toEqual({
+          version: 1,
+          is_favorite: true,
+        });
+        saved = { ...saved!, is_favorite: true, version: 2 };
+      }
+      await route.fulfill({
+        json: {
+          data:
+            path === "/outfits" && method === "GET"
+              ? saved
+                ? [saved]
+                : []
+              : saved,
+          meta: {
+            page: 1,
+            page_size: 24,
+            total: saved ? 1 : 0,
+            total_pages: 1,
+          },
+        },
+      });
+    } else if (path === "/feedback") {
+      if (method === "POST") {
+        expect(request.postDataJSON()).toMatchObject({
+          target_type: "OUTFIT",
+          target_id: saved!.id,
+          value: "LIKE",
+        });
+        reactions.push({ id: "reaction-1", ...request.postDataJSON() });
+      }
+      await route.fulfill({
+        json: {
+          data:
+            method === "POST"
+              ? reactions.at(-1)
+              : reactions.filter(
+                  (reaction) =>
+                    reaction.target_id === url.searchParams.get("target_id"),
+                ),
+        },
+      });
+    } else await route.fallback();
+  });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
@@ -273,6 +418,10 @@ test("Home, registration, stylist, replace, save and feedback persist", async ({
   await expect(page.locator(".look-panel > .eyebrow")).toContainText(
     "PHIÊN BẢN 2",
   );
+  await expect(page.locator(".look-item").first()).toContainText(
+    alternative.name,
+  );
+  expect(replacements).toBe(1);
   await page.getByRole("button", { name: "Lưu Look này", exact: true }).click();
   await expect(page).toHaveURL(/\/my-looks\/[a-f0-9-]+$/);
   await page.getByRole("button", { name: "Thích Look", exact: true }).click();
@@ -281,6 +430,9 @@ test("Home, registration, stylist, replace, save and feedback persist", async ({
   ).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(page.locator(".saved-item")).toHaveCount(4);
+  await expect(page.locator(".saved-item").first()).toContainText(
+    alternative.name,
+  );
   await expect(
     page.getByRole("button", { name: "Thích Look", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -293,15 +445,17 @@ test("Home, registration, stylist, replace, save and feedback persist", async ({
   await expect(
     page.getByRole("button", { name: "Yêu thích", exact: true }).last(),
   ).toHaveAttribute("aria-pressed", "true");
+  expect(saved?.is_favorite).toBe(true);
   await page.goto("/catalog");
   await expect(page.locator(".product-card")).toHaveCount(24);
   const firstProductName = page.locator(".product-card h3").first();
   const firstSavedName = await firstProductName.textContent();
   expect(firstSavedName).toBeTruthy();
   await expect(page.locator("body")).not.toContainText(/₫|VND/u);
+  if (isMobile) await page.getByRole("button", { name: "Mở menu" }).click();
   await page
     .locator(".language-switch")
-    .getByRole("button", { name: "EN" })
+    .getByRole("button", { name: "Chuyển ngôn ngữ sang tiếng Anh" })
     .click();
   await expect(firstProductName).toHaveText(firstSavedName!);
   await expect(
@@ -309,8 +463,9 @@ test("Home, registration, stylist, replace, save and feedback persist", async ({
   ).toBeVisible();
   await page
     .locator(".language-switch")
-    .getByRole("button", { name: "VI" })
+    .getByRole("button", { name: "Switch language to Vietnamese" })
     .click();
+  if (isMobile) await page.getByRole("button", { name: "Đóng menu" }).click();
   const filteredResponse = page.waitForResponse(
     (response) =>
       response.url().includes("/api/v1/products?") &&

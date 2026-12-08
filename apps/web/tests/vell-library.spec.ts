@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
+  // The compact desktop layout exposes the library/favorites shortcut.
+  // Wide desktop intentionally hides it; its saved footer entry is covered below.
+  if (page.viewportSize()!.width >= 1100)
+    await page.setViewportSize({ width: 1024, height: 900 });
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/vell/models")) {
@@ -140,7 +144,7 @@ test("storage failure does not report a successful favorite or save", async ({
   ).toBeVisible();
 });
 
-test("heart color follows the selected outfit", async ({ page, isMobile }) => {
+test("heart color follows the selected outfit", async ({ page }) => {
   await page
     .getByRole("button", { name: "Add outfit to favorites", exact: true })
     .click();
@@ -148,7 +152,8 @@ test("heart color follows the selected outfit", async ({ page, isMobile }) => {
     "fill",
     "rgb(251, 113, 133)",
   );
-  if (isMobile) await page.getByRole("button", { name: /Outfits 8/ }).click();
+  const outfits = page.getByRole("button", { name: /Outfits 8/ });
+  if (await outfits.isVisible()) await outfits.click();
   await page
     .getByRole("button", { name: "View Sage satin", exact: true })
     .click();
