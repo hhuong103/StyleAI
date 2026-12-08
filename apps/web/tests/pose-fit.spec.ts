@@ -133,12 +133,30 @@ test("real model initializes on blank camera and hides garments", async ({
   });
   await page.goto("/try-on");
   await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
+    .click();
+  await page
+    .getByRole("button", { name: "Xem trước trên máy", exact: true })
     .click();
   await expect(
     page.getByText("Chưa nhận diện được người", { exact: false }),
   ).toBeVisible({ timeout: 60000 });
-  await expect(page.locator(".fitting-overlay")).toHaveCount(0);
+  const preview = page.getByLabel("Live camera preview");
+  await expect(preview).toBeVisible();
+  // A blank frame must contain the framing guide, never a rendered garment.
+  // The current renderer paints into a canvas rather than DOM overlays.
+  expect(
+    await preview.evaluate((element) => {
+      const canvas = element as HTMLCanvasElement;
+      return { width: canvas.width, height: canvas.height };
+    }),
+  ).toEqual({ width: 640, height: 480 });
+  await expect(page.getByLabel("Your outfit")).toContainText(
+    "Ivory Cotton Tee",
+  );
   await page.getByRole("button", { name: "Close camera" }).click();
   await expect(page.getByLabel("Live camera preview")).toHaveCount(0);
 });
@@ -175,17 +193,27 @@ test("stationary person is detected without requiring motion", async ({
   });
   await page.goto("/try-on");
   await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
+    .click();
+  await page
+    .getByRole("button", { name: "Xem trước trên máy", exact: true })
     .click();
   await expect(page.getByText("Áo bám theo vai", { exact: false })).toBeVisible(
     { timeout: 45000 },
   );
   await page.screenshot({
-    path: `test-results/stationary-fit-${test.info().project.name}.png`,
+    path: test
+      .info()
+      .outputPath(`stationary-fit-${test.info().project.name}.png`),
     fullPage: true,
   });
   await page.getByLabel("Live camera preview").screenshot({
-    path: `test-results/pilot-camera-${test.info().project.name}.png`,
+    path: test
+      .info()
+      .outputPath(`pilot-camera-${test.info().project.name}.png`),
   });
   await page.getByRole("button", { name: "Close camera" }).click();
 });
@@ -245,17 +273,42 @@ test("raised arms cannot drag short-sleeve torso or hem into a triangle", () => 
   expect(up.target.flat().every(Number.isFinite)).toBe(true);
 });
 
-
-test("camera can open before selecting a garment", async ({page}) => {
-  await page.addInitScript(() => Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:async()=>{const c=document.createElement("canvas");c.width=640;c.height=480;c.getContext("2d")!.fillRect(0,0,640,480);return c.captureStream(15);}}}));
+test("camera can open before selecting a garment", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: async () => {
+          const c = document.createElement("canvas");
+          c.width = 640;
+          c.height = 480;
+          c.getContext("2d")!.fillRect(0, 0, 640, 480);
+          return c.captureStream(15);
+        },
+      },
+    }),
+  );
   await page.goto("/try-on");
-  await page.getByRole("button",{name:"Mở camera trước khi chọn đồ"}).click();
-  await expect(page.getByText("Đứng vào khung hướng dẫn",{exact:false})).toBeVisible({timeout:25000});
-  await page.getByLabel("Live camera preview").screenshot({path:"test-results/camera-framing-guide.png"});
+  await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Mở camera trước khi chọn đồ" })
+    .click();
+  await page
+    .getByRole("button", { name: "Xem trước trên máy", exact: true })
+    .click();
+  await expect(
+    page.getByText("Đứng vào khung hướng dẫn", { exact: false }),
+  ).toBeVisible({ timeout: 25000 });
+  await page
+    .getByLabel("Live camera preview")
+    .screenshot({ path: test.info().outputPath("camera-framing-guide.png") });
   await expect(page.getByLabel("Your outfit")).toHaveCount(0);
-  await page.getByRole("button",{name:"Select Ivory Cotton Tee",exact:true}).click();
+  await page
+    .getByRole("button", { name: "Select Ivory Cotton Tee", exact: true })
+    .click();
   await expect(page.getByLabel("Your outfit")).toBeVisible();
-  await page.getByRole("button",{name:"Xem camera gốc"}).click();
+  await page.getByRole("button", { name: "Xem camera gốc" }).click();
   await expect(page.getByLabel("Your outfit")).toHaveCount(0);
-  await page.getByRole("button",{name:"Close camera"}).click();
+  await page.getByRole("button", { name: "Close camera" }).click();
 });

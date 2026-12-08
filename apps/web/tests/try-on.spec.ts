@@ -1,49 +1,129 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  selectForTryOn,
+  updateOutfit,
+  type Outfit,
+  type TryOnSelection,
+} from "../src/lib/clothing-rack";
+import { clothing } from "../src/app/try-on/rack-collection";
 
-// Fixtures exercise the real API boundary without inventing production products.
-const product = (
-  id: string,
-  name: string,
-  category: string,
-  slot: string,
-  enabled = true,
-) => ({
-  id,
-  name,
-  category,
-  color: "NAVY",
-  price_vnd: 349000,
-  price_source: "REAL",
-  available: true,
-  image: { url: "/images/try-on/navy-puffer.png", alt_text: name },
-  variants: [{ active: true, available: true, size_code: "M" }],
-  description: `Details for ${name}`,
-  rack_assets: enabled
-    ? {
-        arAsset: "/images/try-on/navy-puffer.png",
-        tryOnEnabled: true,
-        metadata: {
-          slot,
-          x: 50,
-          y: 45,
-          width: 40,
-          anchorX: 50,
-          anchorY: 50,
-          zIndex: 2,
-        },
-      }
-    : {},
+const first = "Summit Down Puffer";
+const second = "Sage Utility Overshirt";
+
+function rack(page: Page) {
+  return page.getByRole("region", { name: "Clothing rack", exact: true });
+}
+
+function selected(page: Page, name: string) {
+  return page.getByRole("button", {
+    name: `View details: ${name}`,
+    exact: true,
+  });
+}
+
+async function openAI(page: Page) {
+  await page.route("**/api/v1/vell/live-try-on/status", (route) =>
+    route.fulfill({
+      json: { data: { configured: false, maxSessionSeconds: 120 } },
+    }),
+  );
+  // Camera preview is available without a configured paid provider.
+  await page.goto("/try-on");
+  await page
+    .getByRole("button", { name: `Try on ${first}`, exact: true })
+    .click();
+  await page.getByRole("button", { name: "AI trực tiếp", exact: true }).click();
+  return page.getByRole("region", { name: "Live AI fitting room" });
+}
+
+test("showroom keyboard selection, details, department restoration and layout", async ({
+  page,
+}) => {
+  let catalogRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/v1/products")) catalogRequests++;
+  });
+  await page.goto("/try-on");
+  await expect(selected(page, first)).toHaveAttribute("aria-pressed", "true");
+  await rack(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(selected(page, second)).toHaveAttribute("aria-pressed", "true");
+  await selected(page, second).click();
+  const details = page.getByRole("dialog", { name: second, exact: true });
+  await expect(details).toBeVisible();
+  await expect(details.getByRole("img", { name: second })).toHaveAttribute(
+    "src",
+    "/images/try-on/hanging/sage-overshirt.png",
+  );
+  await expect(details).toContainText("AI");
+  await expect(
+    details.getByRole("button", { name: "Try On Now", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Women’s Clothing", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Women’s jacket rack" }),
+  ).toBeVisible();
+  await expect(rack(page)).toHaveCount(0);
+  await expect(selected(page, "Camel Belted Trench")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Next garment" }).click();
+  await expect(selected(page, "Rose Bouclé Jacket")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page
+    .getByRole("button", { name: "Men’s Clothing", exact: true })
+    .click();
+  await expect(selected(page, second)).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByRole("button", { name: "Women’s Clothing", exact: true })
+    .click();
+  await expect(selected(page, "Rose Bouclé Jacket")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(catalogRequests).toBe(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });
-const products = [
-  product("top-a", "Oxford shirt", "SHIRT", "top"),
-  product("top-b", "Linen shirt", "SHIRT", "top"),
-  product("pants-a", "Wide trousers", "TROUSERS", "bottom"),
-  product("dress-a", "Evening dress", "DRESS", "dress"),
-  product("coat-a", "Wool coat", "COAT", "outerwear", false),
-];
 
-async function mockCamera(page: Page, denied = false) {
-  await page.addInitScript((deny) => {
+test("drag snaps once without opening details and center opens details", async ({
+  page,
+}) => {
+  await page.goto("/try-on");
+  await expect(selected(page, first)).toBeVisible();
+  const box = (await rack(page).boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 120, y, { steps: 8 });
+  await page.mouse.up();
+  await expect(selected(page, second)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await selected(page, second).click();
+  await expect(
+    page.getByRole("dialog", { name: second, exact: true }),
+  ).toBeVisible();
+});
+
+test("camera preview is opt-in, mode changes stop media, and no token is requested", async ({
+  page,
+}) => {
+  let tokenRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/live-try-on/token")) tokenRequests++;
+  });
+  await page.addInitScript(() => {
     const state = window as unknown as {
       cameraCalls: number;
       testStream: MediaStream;
@@ -54,7 +134,6 @@ async function mockCamera(page: Page, denied = false) {
       value: {
         getUserMedia: async () => {
           state.cameraCalls++;
-          if (deny) throw new DOMException("Denied", "NotAllowedError");
           const canvas = document.createElement("canvas");
           canvas.width = 640;
           canvas.height = 480;
@@ -63,264 +142,227 @@ async function mockCamera(page: Page, denied = false) {
         },
       },
     });
-  }, denied);
-}
-
-test.beforeEach(async ({ page }) => {
-  await page.route("**/api/v1/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
-    return route.fulfill({
-      json: {
-        data: path.endsWith("/products") ? products : null,
-        meta: { total: products.length },
-      },
-    });
   });
-});
-
-test("catalog selection, keyboard, details, category restoration and layout", async ({
-  page,
-}) => {
-  await page.goto("/try-on");
-  await expect(
-    page.getByRole("heading", { name: "Oxford shirt" }),
-  ).toBeVisible();
-  const rack = page.getByRole("region", { name: "Clothing rack" });
-  await rack.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(
-    page.getByRole("heading", { name: "Linen shirt" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "View Details" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Available sizes: M");
-  await expect(
-    page.getByRole("link", { name: "Open product page" }),
-  ).toHaveAttribute("href", "/shop/top-b");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Hoodies", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "No garments in this category yet" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "All garments", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Linen shirt" }),
-  ).toBeVisible();
-  await expect(
-    page.locator(".rack-garment[data-selected=true]"),
-  ).toHaveAttribute("aria-label", "Select Linen shirt");
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBeTruthy();
-  await page.screenshot({
-    path: `test-results/rack-${test.info().project.name}.png`,
-    fullPage: true,
-  });
-});
-
-test("drag snaps, click selects and center opens details", async ({ page }) => {
-  await page.goto("/try-on");
-  const rack = page.getByRole("region", { name: "Clothing rack" });
-  await expect(
-    page.getByRole("heading", { name: "Oxford shirt" }),
-  ).toBeVisible();
-  const box = (await rack.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + 150);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 - 120, box.y + 150, { steps: 8 });
-  await page.mouse.up();
-  await expect(
-    page.getByRole("heading", { name: "Linen shirt" }),
-  ).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.locator(".rack-garment[data-selected=true]").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-});
-
-test("camera preserves layers, replaces conflicts and stops media", async ({
-  page,
-}) => {
-  await mockCamera(page);
-  await page.goto("/try-on");
-  await page.getByRole("button", { name: "Try On Now: Oxford shirt" }).click();
-  await expect(
-    page.locator('.fitting-overlay[data-product-id="top-a"]'),
-  ).toBeVisible();
-  await page.getByRole("slider", { name: "Size Oxford shirt" }).fill("70");
-  await expect(page.locator(".fitting-overlay")).toHaveAttribute(
-    "style",
-    /width: 70%/,
-  );
-  await page.getByRole("button", { name: "Pants", exact: true }).click();
-  await page.getByRole("button", { name: "Try On Now: Wide trousers" }).click();
-  await expect(page.locator(".fitting-overlay")).toHaveCount(2);
-  await page.getByRole("button", { name: "Shirts", exact: true }).click();
-  await page.getByRole("button", { name: "Next garment" }).click();
-  await page.getByRole("button", { name: "Try On Now: Linen shirt" }).click();
-  await expect(
-    page.locator('.fitting-overlay[data-product-id="top-b"]'),
-  ).toBeVisible();
-  await expect(
-    page.locator('.fitting-overlay[data-product-id="pants-a"]'),
-  ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { cameraCalls: number }).cameraCalls,
-    ),
-  ).toBe(1);
-  await page.getByRole("button", { name: "Dresses", exact: true }).click();
-  await page.getByRole("button", { name: "Try On Now: Evening dress" }).click();
-  await expect(page.locator(".fitting-overlay")).toHaveCount(1);
-  await expect(page.locator(".fitting-overlay")).toHaveAttribute(
-    "data-product-id",
-    "dress-a",
-  );
-  await page.getByRole("button", { name: "Close camera" }).click();
-  expect(
-    await page.evaluate(() =>
-      (window as unknown as { testStream: MediaStream }).testStream
-        .getTracks()
-        .every((t) => t.readyState === "ended"),
-    ),
-  ).toBeTruthy();
-});
-
-test("camera denial and unavailable AR asset are honest", async ({ page }) => {
-  await mockCamera(page, true);
-  await page.goto("/try-on");
-  await page.getByRole("button", { name: "Outerwear", exact: true }).click();
-  await page.getByRole("button", { name: "Try On Now: Wool coat" }).click();
-  await expect(page.locator(".fitting-error[role=status]")).toContainText(
-    "verified hanger-free AR asset",
-  );
+  const room = await openAI(page);
+  await expect(room).toBeVisible();
   expect(
     await page.evaluate(
       () => (window as unknown as { cameraCalls: number }).cameraCalls,
     ),
   ).toBe(0);
-  await page.getByRole("button", { name: "Shirts", exact: true }).click();
-  await page.getByRole("button", { name: "Try On Now: Oxford shirt" }).click();
-  await expect(page.locator(".fitting-error[role=alert]")).toContainText(
-    "Camera access was denied",
-  );
+  await room.getByRole("button", { name: "Mở camera", exact: true }).click();
+  await expect(
+    room.getByRole("button", { name: "Dừng và tắt camera" }),
+  ).toBeVisible();
+  await expect(
+    room.getByRole("button", { name: "Bắt đầu Live AI" }),
+  ).toBeDisabled();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { cameraCalls: number }).cameraCalls,
+    ),
+  ).toBe(1);
+  await page
+    .getByRole("button", { name: "Thử nghiệm miễn phí", exact: true })
+    .click();
+  await expect(room).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { testStream: MediaStream }).testStream
+          .getTracks()
+          .every((t) => t.readyState === "ended"),
+      ),
+    )
+    .toBe(true);
+  expect(tokenRequests).toBe(0);
 });
 
-test("loading, server error, retry and broken image", async ({ page }) => {
-  let fail = true;
-  await page.route("**/api/v1/products?**", async (route) => {
-    if (fail) {
-      await route.fulfill({
-        status: 503,
-        json: { error: { message: "Unavailable" } },
-      });
-    } else
-      await route.fulfill({
-        json: {
-          data: [{ ...products[0], image: { url: "/missing-image.png" } }],
-          meta: { total: 1 },
+test("hanging garments without verified AR assets offer photo mode without requesting camera", async ({
+  page,
+}) => {
+  let cameraCalls = 0;
+  await page.exposeFunction("recordCamera", () => cameraCalls++);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          await (
+            window as unknown as { recordCamera: () => Promise<void> }
+          ).recordCamera();
+          throw new DOMException("Denied", "NotAllowedError");
         },
-      });
+      },
+    });
   });
   await page.goto("/try-on");
-  await expect(page.locator(".rack-state[role=alert]")).toContainText(
-    "couldn’t load",
+  await page
+    .getByRole("button", { name: `Try on ${first}`, exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Camera trên máy", exact: true })
+    .click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "Chọn chế độ Ảnh AI",
   );
-  fail = false;
-  await page.getByRole("button", { name: "Retry collection" }).click();
-  await expect(page.getByText("Image unavailable")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Next garment" }),
-  ).toBeDisabled();
+    page.getByRole("region", { name: "Body-tracked fitting preview" }),
+  ).toHaveCount(0);
+  expect(cameraCalls).toBe(0);
 });
 
-test("legacy route and reduced motion", async ({ page }) => {
+test("fitting room dataset loading, server error, retry and broken image fallback", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let fail = true;
+  await page.route("**/images/ar-dataset/v1/manifest.json", async (route) => {
+    if (fail) {
+      await pending;
+      await route.fulfill({ status: 503, json: { error: "Unavailable" } });
+    } else await route.continue();
+  });
+  await page.route("**/images/ar-dataset/v1/tshirt.png", (route) =>
+    route.fulfill({ status: 404, body: "missing" }),
+  );
+  await page.goto("/try-on");
+  await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
+  const studio = page.getByRole("dialog", {
+    name: "The Fitting Room",
+    exact: true,
+  });
+  await expect(studio.getByRole("status")).toHaveText("Loading AR garments…");
+  release();
+  await expect(studio.getByRole("alert")).toContainText(
+    "couldn’t load the AR dataset",
+  );
+  fail = false;
+  await studio
+    .getByRole("button", { name: "Retry dataset", exact: true })
+    .click();
+  await expect(
+    studio.getByRole("heading", { name: "Ivory Cotton Tee", exact: true }),
+  ).toBeVisible();
+  await expect(
+    studio.getByRole("button", {
+      name: "Select Ivory Cotton Tee",
+      exact: true,
+    }),
+  ).toContainText("Image unavailable");
+  await expect(
+    studio.getByRole("button", { name: "Next garment" }),
+  ).toBeEnabled();
+});
+
+test("legacy route, reduced motion and collection wraparound", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/vell/fitting-room");
   await expect(page).toHaveURL(/\/try-on$/);
-  await expect(page.locator(".rack-garment").first()).toBeVisible();
+  await expect(selected(page, first)).toBeVisible();
+  // Global reduced-motion styles use a near-zero duration so transition events
+  // still fire; both that and an explicit zero disable perceptible motion.
   expect(
-    await page
-      .locator(".rack-garment")
-      .first()
-      .evaluate((el) => getComputedStyle(el).transitionDuration),
-  ).toBe("0s");
+    await selected(page, first).evaluate((el) =>
+      Math.max(
+        ...getComputedStyle(el).transitionDuration.split(",").map(parseFloat),
+      ),
+    ),
+  ).toBeLessThanOrEqual(0.00001);
+  await page.getByRole("button", { name: "Previous garment" }).click();
+  await expect(selected(page, "Blue Oxford Shirt")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Next garment" }).click();
+  await expect(selected(page, first)).toHaveAttribute("aria-pressed", "true");
 });
 
-test("touch swipe snaps and a side garment moves into focus", async ({
+test("touch swipe snaps and selecting a side garment moves it into focus", async ({
   page,
   context,
 }) => {
   await page.goto("/try-on");
-  await expect(
-    page.getByRole("heading", { name: "Oxford shirt" }),
-  ).toBeVisible();
-  const rack = page.getByRole("region", { name: "Clothing rack" });
-  const box = (await rack.boundingBox())!;
+  await expect(selected(page, first)).toBeVisible();
+  const box = (await rack(page).boundingBox())!;
   const session = await context.newCDPSession(page);
   const x = box.x + box.width / 2,
-    y = box.y + 150;
-  await session.send("Input.dispatchTouchEvent", {
-    type: "touchStart",
-    touchPoints: [{ x, y }],
-  });
-  for (let distance = 20; distance <= 140; distance += 20) {
+    y = box.y + box.height / 2;
+  try {
     await session.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [{ x: x - distance, y }],
+      type: "touchStart",
+      touchPoints: [{ x, y }],
     });
+    for (let distance = 20; distance <= 140; distance += 20) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x - distance, y }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(selected(page, second)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page
+      .getByRole("button", { name: `Select ${first}`, exact: true })
+      .click();
+    await expect(selected(page, first)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  } finally {
+    await session.detach();
   }
-  await session.send("Input.dispatchTouchEvent", {
-    type: "touchEnd",
-    touchPoints: [],
-  });
-  await expect(
-    page.getByRole("heading", { name: "Linen shirt" }),
-  ).toBeVisible();
-  const side = page.getByRole("button", {
-    name: "Select Oxford shirt",
-    exact: true,
-  });
-  const bounds = (await side.boundingBox())!;
-  await page.mouse.click(
-    Math.max(box.x + 5, bounds.x + bounds.width / 2),
-    bounds.y + bounds.height / 2,
-  );
-  await expect(
-    page.getByRole("heading", { name: "Oxford shirt" }),
-  ).toBeVisible();
 });
 
-test("pagination loads later products and preserves supplied side images", async ({
-  page,
-}) => {
-  await page.route("**/api/v1/products?**", (route) => {
-    const secondPage =
-      new URL(route.request().url()).searchParams.get("page") === "2";
-    const first = {
-      ...products[0],
-      rack_assets: {
-        ...products[0].rack_assets,
-        leftImage: "/images/try-on/orange-shell.png",
-        rightImage: "/images/try-on/green-hoodie.png",
-      },
-    };
-    return route.fulfill({
-      json: { data: secondPage ? [products[1]] : [first], meta: { total: 2 } },
-    });
+test("outfit selection preserves layers and replaces conflicting slots", () => {
+  const item = (
+    productId: string,
+    slot: TryOnSelection["metadata"]["slot"],
+  ): TryOnSelection => ({
+    productId,
+    name: productId,
+    arAsset: "/verified.png",
+    metadata: {
+      slot,
+      x: 50,
+      y: 45,
+      width: 40,
+      anchorX: 50,
+      anchorY: 50,
+      zIndex: 2,
+    },
   });
-  await page.goto("/try-on");
-  await expect(page.locator(".fitting-count")).toContainText("1 / 2");
-  await page.getByRole("button", { name: "Next garment" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Linen shirt" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Select Oxford shirt" }).locator("img"),
-  ).toHaveAttribute("src", "/images/try-on/orange-shell.png");
+  const top = item("top-a", "top"),
+    pants = item("pants-a", "bottom"),
+    coat = item("coat-a", "outerwear");
+  const original: Outfit = { top, bottom: pants, outerwear: coat };
+  const replacement = item("top-b", "top");
+  expect(updateOutfit(original, replacement)).toEqual({
+    top: replacement,
+    bottom: pants,
+    outerwear: coat,
+  });
+  expect(original.top).toBe(top);
+  const dress = item("dress-a", "dress");
+  expect(updateOutfit(original, dress)).toEqual({ dress, outerwear: coat });
+  expect(updateOutfit({ dress, outerwear: coat }, pants)).toEqual({
+    bottom: pants,
+    outerwear: coat,
+  });
+  expect(selectForTryOn(clothing[0])).toBeNull();
 });
 
-test("closing during permission request stops a late camera stream", async ({
+test("closing during camera permission stops a late stream", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -342,10 +384,12 @@ test("closing during permission request stops a late camera stream", async ({
       },
     });
   });
-  await page.goto("/try-on");
-  await page.getByRole("button", { name: "Try On Now: Oxford shirt" }).click();
-  await expect(page.getByText("Waiting for camera permission…")).toBeVisible();
-  await page.getByRole("button", { name: "Close camera" }).click();
+  const room = await openAI(page);
+  await room.getByRole("button", { name: "Mở camera", exact: true }).click();
+  await expect(
+    room.getByRole("button", { name: "Đang mở camera…", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Close panel", exact: true }).click();
   await page.evaluate(() =>
     (window as unknown as { releaseCamera: () => void }).releaseCamera(),
   );
@@ -357,6 +401,7 @@ test("closing during permission request stops a late camera stream", async ({
           .every((t) => t.readyState === "ended"),
       ),
     )
-    .toBeTruthy();
-  await expect(page.getByLabel("Live camera preview")).toHaveCount(0);
+    .toBe(true);
+  await expect(room).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

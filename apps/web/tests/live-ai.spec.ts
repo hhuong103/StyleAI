@@ -140,6 +140,9 @@ test("Snap pilot reports missing Lens", async ({ page }) => {
   );
   await page.goto("/try-on");
   await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
   await page.getByRole("button", { name: "Snap · Áo 3D trực tiếp" }).click();
@@ -155,6 +158,14 @@ test("try-on opens AI with the selected garment without requesting camera or tok
   page,
 }) => {
   let tokenRequests = 0;
+  let cameraRequests = 0;
+  await page.exposeFunction("recordCameraRequest", () => cameraRequests++);
+  await page.route("**/api/v1/vell/live-try-on/token", (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { message: "Unexpected token request" } },
+    }),
+  );
   await page.route("**/api/v1/vell/live-try-on/status", (route) =>
     route.fulfill({
       json: { data: { configured: false, maxSessionSeconds: 120 } },
@@ -168,12 +179,18 @@ test("try-on opens AI with the selected garment without requesting camera or tok
       configurable: true,
       value: {
         getUserMedia: () => {
+          void (
+            window as unknown as { recordCameraRequest: () => Promise<void> }
+          ).recordCameraRequest();
           throw new Error("Unexpected camera access");
         },
       },
     });
   });
   await page.goto("/try-on");
+  await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -187,7 +204,10 @@ test("try-on opens AI with the selected garment without requesting camera or tok
   await expect(
     room.getByRole("button", { name: "Bắt đầu Live AI" }),
   ).toBeDisabled();
-  await page.getByRole("button", { name: "Next garment" }).click();
+  await page
+    .getByRole("region", { name: "The Fitting Room", exact: true })
+    .getByRole("button", { name: "Next garment", exact: true })
+    .click();
   const selectedName = await page
     .locator(".rack-product-information h1")
     .innerText();
@@ -199,13 +219,14 @@ test("try-on opens AI with the selected garment without requesting camera or tok
     "Ivory Cotton Tee",
   );
   expect(tokenRequests).toBe(0);
+  expect(cameraRequests).toBe(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
   await page.screenshot({
-    path: `test-results/ai-room-${test.info().project.name}.png`,
+    path: test.info().outputPath(`ai-room-${test.info().project.name}.png`),
     fullPage: true,
   });
   await room.getByRole("button", { name: "Đóng phòng thử" }).click();
@@ -215,6 +236,16 @@ test("try-on opens AI with the selected garment without requesting camera or tok
 test("AI camera denial is recoverable and never starts generation", async ({
   page,
 }) => {
+  let tokenRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/live-try-on/token")) tokenRequests++;
+  });
+  await page.route("**/api/v1/vell/live-try-on/token", (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { message: "Unexpected token request" } },
+    }),
+  );
   await page.route("**/api/v1/vell/live-try-on/status", (route) =>
     route.fulfill({
       json: { data: { configured: true, maxSessionSeconds: 120 } },
@@ -232,6 +263,9 @@ test("AI camera denial is recoverable and never starts generation", async ({
   });
   await page.goto("/try-on");
   await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
   await page
@@ -240,6 +274,7 @@ test("AI camera denial is recoverable and never starts generation", async ({
   const room = page.getByRole("region", { name: "Live AI fitting room" });
   await room.getByRole("button", { name: "Mở camera", exact: true }).click();
   await expect(room.getByRole("alert")).toContainText("Không mở được camera");
+  expect(tokenRequests).toBe(0);
   await expect(
     room.getByRole("button", { name: "Mở camera", exact: true }),
   ).toBeEnabled();
@@ -253,6 +288,7 @@ test("photo AI uploads, generates, compares and downloads", async ({
 }) => {
   const image =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+  let generationRequests = 0;
   await page.route("**/api/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/photo-try-on/status"))
@@ -260,12 +296,21 @@ test("photo AI uploads, generates, compares and downloads", async ({
     if (path.endsWith("/auth/csrf"))
       return route.fulfill({ json: { data: { csrf_token: "test" } } });
     if (path.endsWith("/photo-try-on")) {
-      expect(route.request().postDataJSON().consent).toBe(true);
+      generationRequests++;
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().postDataJSON()).toMatchObject({
+        consent: true,
+        person: image,
+        garment: expect.stringMatching(/^data:image\/png;base64,/),
+      });
       return route.fulfill({ json: { data: { image } } });
     }
     return route.fulfill({ json: { data: null } });
   });
   await page.goto("/try-on");
+  await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -286,6 +331,9 @@ test("photo AI uploads, generates, compares and downloads", async ({
       mimeType: "image/png",
       buffer: Buffer.from(image.split(",")[1], "base64"),
     });
+  await expect(room.getByAltText("Ảnh gốc của bạn")).toBeVisible();
+  await expect(generate).toBeDisabled();
+  expect(generationRequests).toBe(0);
   await room.getByRole("checkbox").check();
   await generate.click();
   await expect(
@@ -293,13 +341,14 @@ test("photo AI uploads, generates, compares and downloads", async ({
   ).toHaveAttribute("href", image);
   await room.getByRole("button", { name: "So sánh trước / sau" }).click();
   await expect(room.locator(".photo-original")).toBeHidden();
+  expect(generationRequests).toBe(1);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
   await page.screenshot({
-    path: `test-results/photo-ai-${test.info().project.name}.png`,
+    path: test.info().outputPath(`photo-ai-${test.info().project.name}.png`),
     fullPage: true,
   });
 });
@@ -322,6 +371,9 @@ test("free demo is opt-in and imports real image files for comparison", async ({
     }),
   );
   await page.goto("/try-on");
+  await page
+    .getByRole("button", { name: "Open fitting room", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -353,7 +405,7 @@ test("free demo is opt-in and imports real image files for comparison", async ({
     ),
   ).toBe(true);
   await page.screenshot({
-    path: `test-results/free-demo-${test.info().project.name}.png`,
+    path: test.info().outputPath(`free-demo-${test.info().project.name}.png`),
     fullPage: true,
   });
   await room.getByRole("button", { name: "Xóa ảnh trong phòng thử" }).click();

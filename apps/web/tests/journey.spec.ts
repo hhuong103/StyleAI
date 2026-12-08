@@ -83,12 +83,12 @@ test("Catalog and product detail use the saved product name", async ({
   await page.locator(".product-card").first().click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(savedName!);
   const shopeeLink = page.getByRole("link", {
-    name: "Xem trên Shopee",
+    name: "Xem đúng sản phẩm trên Shopee",
   });
   const destination = new URL((await shopeeLink.getAttribute("href"))!);
   expect(destination.hostname).toBe("shopee.vn");
-  expect(destination.pathname).toBe("/search");
-  expect(destination.searchParams.get("keyword")).toBe(savedName!.trim());
+  expect(decodeURIComponent(destination.pathname)).toMatch(/-i\.\d+\.\d+$/u);
+  expect(destination.search).toBe("");
   await expect(shopeeLink).toHaveAttribute("target", "_blank");
 });
 
@@ -129,6 +129,18 @@ test("A product can be added to the Waitlist", async ({ page }) => {
 test("Selected Waitlist pieces open the AI try-on studio", async ({
   page,
 }, info) => {
+  // Exercise the configuration error regardless of the API's provider credentials.
+  await page.route("**/api/v1/stylist/virtual-try-on", (route) =>
+    route.fulfill({
+      status: 503,
+      json: {
+        error: {
+          code: "GEMINI_IMAGE_NOT_CONFIGURED",
+          message: "Gemini image generation is not configured.",
+        },
+      },
+    }),
+  );
   await page.addInitScript(() =>
     localStorage.removeItem("styleai_waitlist_v1"),
   );
@@ -360,7 +372,7 @@ test("Circular runway previews garments and opens their separate details", async
 }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator(".runway-model")).toHaveCount(5);
+  await expect(page.locator(".runway-model")).toHaveCount(featuredLooks.length);
   await expect
     .poll(() =>
       page
@@ -407,7 +419,9 @@ test("Circular runway previews garments and opens their separate details", async
   ).toBe(true);
   expect(
     rearFilters.every(
-      (filter) => Number(filter.match(/brightness\((.+?)\)/)?.[1]) < 0.25,
+      (filter) =>
+        Number(filter.match(/brightness\((.+?)\)/)?.[1]) <
+        Number(activeFilter.match(/brightness\((.+?)\)/)?.[1]),
     ),
   ).toBe(true);
 

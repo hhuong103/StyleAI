@@ -716,7 +716,9 @@ test("OpenRouter records a turn and presents the spoken reply", async ({
   await expect(assistant).toHaveAttribute("data-state", "speaking");
   await expect(stageSpeech).toHaveText("Hello, how can I help?");
   expect(spokenTexts[1]).toBe("Hello, how can I help?");
-  await expect(assistant.getByLabel("Your last voice message")).toHaveCount(0);
+  await expect(assistant.getByLabel("Your last voice message")).toHaveText(
+    "You said: Hello Mira",
+  );
   expect(recordings).toHaveLength(2);
   expect(recordings[0]).toBe(recordings[1]);
   await expect(
