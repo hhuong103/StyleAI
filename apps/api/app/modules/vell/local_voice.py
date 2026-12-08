@@ -37,6 +37,15 @@ when explicitly requested. Keep replies easy to understand when spoken.
 """.strip()
 
 
+def _selecting_model(text):
+    return re.search(
+        r"\b(?:select|choose|switch\s+to)\s+(?:(?:a|an|the)\s+)?"
+        r"(?:(?:male|female|androgynous)\s+)?model\b",
+        text,
+        re.IGNORECASE,
+    )
+
+
 def _tools_for_turn(tools, messages):
     """Limit CPU prompt size without removing any supported website command."""
     user_text = " ".join(
@@ -90,6 +99,8 @@ def _tools_for_turn(tools, messages):
     for name, phrases in groups.items():
         if any(phrase in user_text for phrase in phrases):
             names.add(name)
+    if _selecting_model(user_text):
+        names.add("select_model")
     return [tool for tool in tools if tool["function"]["name"] in names]
 
 
@@ -275,7 +286,11 @@ class LocalVoice(OpenRouterVoice):
             ),
             "",
         )
-        arguments = _consultation_arguments(latest_user, memory)
+        # Selecting a studio model is a command, even when its presentation
+        # also looks like an answer to the consultation's gender question.
+        arguments = (
+            None if _selecting_model(latest_user) else _consultation_arguments(latest_user, memory)
+        )
         if arguments:
             return {
                 "role": "assistant",

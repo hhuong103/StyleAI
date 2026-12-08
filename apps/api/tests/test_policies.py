@@ -8,6 +8,7 @@ from sqlalchemy import select
 from test_api import mark_test_catalog_real, mark_test_product_real, plan_and_generate
 
 from app.db.models import Category, Color, Product, ProductOccasion, ProductStyle, User, Variant
+from app.modules.catalog.repository import ProductRepository
 from app.modules.recommendations.engine import rank_products
 from app.modules.stylist.taxonomy import OCCASIONS, RULES, STYLES
 
@@ -207,8 +208,14 @@ def test_explicit_form_takes_precedence_over_text(client, signed_in):
     assert data["normalized_context"]["occasion"] == "CAFE"
     assert data["normalized_context"]["style"] == "CASUAL"
     assert data["normalized_context"]["budget_max_vnd"] == 1500000
-    assert data["field_sources"]["occasion"] == "form"
-    assert {warning["field"] for warning in data["warnings"]} == {"occasion", "style"}
+    fields = {"occasion", "style", "budget_max_vnd"}
+    assert {field: data["field_sources"][field] for field in fields} == {
+        field: "form" for field in fields
+    }
+    assert len(data["warnings"]) == len(fields)
+    assert {(warning["code"], warning["field"]) for warning in data["warnings"]} == {
+        ("FORM_OVERRIDES_TEXT", field) for field in fields
+    }
 
 
 def test_catalog_product_crud_and_import_upsert(client, signed_in, db):
@@ -314,7 +321,7 @@ def test_taxonomy_cycle_rule_publish_and_image_validation(client, signed_in, db)
         "/api/v1/admin/uploads/images", files={"file": ("valid.png", raw.getvalue(), "image/png")}
     )
     assert response.status_code == 201 and response.json()["data"]["storage_key"].endswith(".webp")
-    rule = client.post(
+    created = client.post(
         "/api/v1/admin/outfit-rules",
         json={
             "rule_key": "test_rule",
@@ -322,12 +329,27 @@ def test_taxonomy_cycle_rule_publish_and_image_validation(client, signed_in, db)
             "style_code": "CASUAL",
             "slots": [{"slot_key": "top", "role": "TOP", "categories": ["SHIRT"]}],
         },
-    ).json()["data"]
+    )
+    assert created.status_code == 201, created.text
+    rule = created.json()["data"]
+    # Demo products cannot provide publishable rule coverage.
+    shirts = list(db.scalars(select(Product).where(Product.category_code == "SHIRT")))
+    assert shirts
+    for product in shirts:
+        product.price_source = "DEMO"
+    db.commit()
     published = client.post(f"/api/v1/admin/outfit-rules/{rule['id']}/publish")
-    assert published.status_code == 200 and published.json()["data"]["active"]
+    assert published.status_code == 409, published.text
+    assert published.json()["error"]["code"] == "RULE_COVERAGE_MISSING"
+    assert published.json()["error"]["details"]["missing_slots"] == ["top"]
+    product = shirts[0]
+    mark_test_product_real(product)
+    db.commit()
+    assert product in ProductRepository(db).candidates({"categories": ["SHIRT"]}, {})
+    published = client.post(f"/api/v1/admin/outfit-rules/{rule['id']}/publish")
+    assert published.status_code == 200, published.text
+    assert published.json()["data"]["active"] is True
     category = db.get(Category, "SHIRT")
     category.active = False
     db.commit()
-    from app.modules.catalog.repository import ProductRepository
-
     assert ProductRepository(db).candidates({"categories": ["SHIRT"]}, {}) == []

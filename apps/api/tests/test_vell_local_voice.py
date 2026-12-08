@@ -1,5 +1,9 @@
 import asyncio
+import base64
+import io
 import json
+import subprocess
+import wave
 from dataclasses import replace
 
 import httpx
@@ -30,15 +34,42 @@ def test_local_config_needs_no_paid_key(monkeypatch):
     assert isinstance(voice_service.get_turn_provider(), LocalVoice)
 
 
-def test_local_speech_is_real_wav():
-    import base64
+def test_local_speech_returns_wav(monkeypatch):
+    audio = io.BytesIO()
+    with wave.open(audio, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(22050)
+        wav.writeframes(b"\x00\x00" * 100)
+    wav_bytes = audio.getvalue()
+
+    def synthesize(command, **kwargs):
+        assert command == ["espeak-ng", "--stdout", "-v", "en-us+f3", "-s", "155"]
+        assert kwargs == {
+            "input": b"Hello, I am Mira.",
+            "capture_output": True,
+            "timeout": 20,
+            "check": True,
+        }
+        return subprocess.CompletedProcess(command, 0, stdout=wav_bytes)
+
+    monkeypatch.setattr("app.modules.vell.local_voice.subprocess.run", synthesize)
 
     result = asyncio.run(LocalVoice().speech("Hello, I am Mira."))
     assert result["mime_type"] == "audio/wav"
-    assert base64.b64decode(result["audio"]).startswith(b"RIFF")
+    assert base64.b64decode(result["audio"]) == wav_bytes
 
 
-def test_local_chat_normalizes_tools_and_reuses_authorized_contract():
+@pytest.mark.parametrize(
+    ("text", "presentation"),
+    [
+        ("Select a male model.", "MALE"),
+        ("Choose a female model.", "FEMALE"),
+        ("Switch to an androgynous model.", "ANDROGYNOUS"),
+    ],
+)
+@pytest.mark.parametrize("memory", [None, {"fashion_preferences": {"outfit_category": "party"}}])
+def test_local_chat_normalizes_tools_and_reuses_authorized_contract(text, presentation, memory):
     def provider(request):
         assert request.url.path == "/api/chat"
         data = json.loads(request.content)
@@ -54,7 +85,7 @@ def test_local_chat_normalizes_tools_and_reuses_authorized_contract():
                         {
                             "function": {
                                 "name": "select_model",
-                                "arguments": {"presentation": "MALE"},
+                                "arguments": {"presentation": presentation},
                             }
                         }
                     ],
@@ -64,12 +95,28 @@ def test_local_chat_normalizes_tools_and_reuses_authorized_contract():
 
     result = asyncio.run(
         LocalVoice(httpx.MockTransport(provider)).chat(
-            [{"role": "user", "content": "Select a male model."}],
-            None,
+            [{"role": "user", "content": text}],
+            memory,
         )
     )
     assert result["tool_calls"][0]["function"]["name"] == "select_model"
-    assert json.loads(result["tool_calls"][0]["function"]["arguments"]) == {"presentation": "MALE"}
+    assert json.loads(result["tool_calls"][0]["function"]["arguments"]) == {
+        "presentation": presentation
+    }
+
+
+@pytest.mark.parametrize("text", ["Male", "I am female", "Suggest a male model outfit for a party"])
+def test_local_chat_keeps_consultation_answers_local(text):
+    def unexpected_request(request):
+        pytest.fail("Consultation answers should not require the local LLM")
+
+    result = asyncio.run(
+        LocalVoice(httpx.MockTransport(unexpected_request)).chat(
+            [{"role": "user", "content": text}],
+            {"fashion_preferences": {"outfit_category": "party"}},
+        )
+    )
+    assert result["tool_calls"][0]["function"]["name"] == "consult_wardrobe"
 
 
 def test_local_model_missing_reports_actionable_error():

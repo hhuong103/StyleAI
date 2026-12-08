@@ -297,6 +297,40 @@ export interface paths {
         patch: operations["update_variant_api_v1_products__product_id__variants__variant_id__patch"];
         trace?: never;
     };
+    "/api/v1/stylist/photo-try-on/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photo Status */
+        get: operations["photo_status_api_v1_stylist_photo_try_on_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stylist/photo-try-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Photo Try On */
+        post: operations["photo_try_on_api_v1_stylist_photo_try_on_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stylist/plan": {
         parameters: {
             query?: never;
@@ -2513,6 +2547,15 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PhotoInput */
+        PhotoInput: {
+            /** Person */
+            person: string;
+            /** Garment */
+            garment: string;
+            /** Consent */
+            consent: boolean;
+        };
         /** PlanInput */
         PlanInput: {
             /**
@@ -4164,6 +4207,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_dict_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    photo_status_api_v1_stylist_photo_try_on_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    photo_try_on_api_v1_stylist_photo_try_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

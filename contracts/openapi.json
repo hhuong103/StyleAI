@@ -902,6 +902,64 @@
         }
       }
     },
+    "/api/v1/stylist/photo-try-on/status": {
+      "get": {
+        "tags": [
+          "Stylist"
+        ],
+        "summary": "Photo Status",
+        "operationId": "photo_status_api_v1_stylist_photo_try_on_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stylist/photo-try-on": {
+      "post": {
+        "tags": [
+          "Stylist"
+        ],
+        "summary": "Photo Try On",
+        "operationId": "photo_try_on_api_v1_stylist_photo_try_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stylist/plan": {
       "post": {
         "tags": [
@@ -7357,6 +7415,31 @@
           "version"
         ],
         "title": "OutfitUpdate"
+      },
+      "PhotoInput": {
+        "properties": {
+          "person": {
+            "type": "string",
+            "maxLength": 12000000,
+            "title": "Person"
+          },
+          "garment": {
+            "type": "string",
+            "maxLength": 12000000,
+            "title": "Garment"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person",
+          "garment",
+          "consent"
+        ],
+        "title": "PhotoInput"
       },
       "PlanInput": {
         "properties": {

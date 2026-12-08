@@ -23,6 +23,7 @@ OCCASIONS = {
     "STREET": "Đường phố",
     "SLEEP": "Mặc nhà",
 }
+STYLES = {"CASUAL": "Thoải mái", "SPORTY": "Thể thao", "STREETWEAR": "Đường phố"}
 RULES = {
     "SCHOOL": ("CASUAL", ["SHIRT/POLO", "CARDIGAN", "JEANS/WIDE_LEG_PANTS", "SNEAKERS"]),
     "ATHLETIC": ("SPORTY", ["T_SHIRT", "LIGHT_JACKET", "JOGGERS/SHORTS", "SNEAKERS"]),
@@ -54,6 +55,17 @@ ROLES = {
 
 def upgrade():
     bind = op.get_bind()
+    styles = sa.table(
+        "styles",
+        sa.column("code", sa.String(40)),
+        sa.column("label", sa.String(80)),
+        sa.column("active", sa.Boolean()),
+    )
+    # Migrations run before demo/catalog seeding on a fresh installation.
+    existing_styles = set(bind.scalars(sa.select(styles.c.code)))
+    for code, label in STYLES.items():
+        if code not in existing_styles:
+            bind.execute(styles.insert().values(code=code, label=label, active=True))
     categories = sa.table(
         "categories",
         sa.column("code", sa.String(40)),

@@ -368,7 +368,13 @@ def test_realtime_restores_owned_memory_without_exposing_other_users(conversatio
     monkeypatch.setattr(
         voice_service,
         "settings",
-        replace(voice_service.settings, openai_api_key="test", vell_voice_enabled=True),
+        replace(
+            voice_service.settings,
+            openai_api_key="test",
+            openrouter_api_key="",
+            vell_voice_provider="openai",
+            vell_voice_enabled=True,
+        ),
     )
     voice_service._attempts.clear()
     received = []

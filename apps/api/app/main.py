@@ -196,7 +196,7 @@ settings.media_root.mkdir(parents=True, exist_ok=True)
 
 class PublicMedia(StaticFiles):
     async def get_response(self, path, scope):
-        if path.split("/", 1)[0] not in {"demo", "uploads"}:
+        if path.replace("\\", "/").split("/", 1)[0] not in {"demo", "uploads"}:
             raise HTTPException(status_code=404)
         return await super().get_response(path, scope)
 
