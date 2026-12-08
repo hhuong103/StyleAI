@@ -12,33 +12,38 @@ interface AvatarCanvasProps {
 
 // Mouth region: bottom 30% of canvas, horizontally centred
 const MOUTH_REGION = {
-  relX: 0.3,  // 30% from left
-  relY: 0.60, // 60% from top (top of mouth area)
-  relW: 0.4,  // 40% wide
+  relX: 0.3, // 30% from left
+  relY: 0.6, // 60% from top (top of mouth area)
+  relW: 0.4, // 40% wide
   relH: 0.12, // 12% tall
 };
 
 // Eye positions (relative) – used only for blinking overlay
-const LEFT_EYE  = { relX: 0.33, relY: 0.345, relRx: 0.08, relRy: 0.028 };
+const LEFT_EYE = { relX: 0.33, relY: 0.345, relRx: 0.08, relRy: 0.028 };
 const RIGHT_EYE = { relX: 0.63, relY: 0.345, relRx: 0.08, relRy: 0.028 };
 
 // Glow colours per state
 const GLOW_COLOR: Partial<Record<AssistantState, string>> = {
-  LISTENING:  "rgba(120, 200, 180, 0.55)",
-  SPEAKING:   "rgba(230, 195, 150, 0.45)",
-  THINKING:   "rgba(150, 180, 230, 0.50)",
-  WORKING:    "rgba(150, 180, 230, 0.50)",
+  LISTENING: "rgba(120, 200, 180, 0.55)",
+  SPEAKING: "rgba(230, 195, 150, 0.45)",
+  THINKING: "rgba(150, 180, 230, 0.50)",
+  WORKING: "rgba(150, 180, 230, 0.50)",
   CONNECTING: "rgba(150, 180, 230, 0.40)",
-  ERROR:      "rgba(230, 100, 100, 0.45)",
+  ERROR: "rgba(230, 100, 100, 0.45)",
 };
 
-export function AvatarCanvas({ state, audioPlaying, subtitle, className }: AvatarCanvasProps) {
+export function AvatarCanvas({
+  state,
+  audioPlaying,
+  subtitle,
+  className,
+}: AvatarCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imageRef  = useRef<HTMLImageElement | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
   const imageLoadedRef = useRef(false);
 
   const animation = useAvatarAnimation(state, audioPlaying, subtitle);
-  const animRef   = useRef(animation);
+  const animRef = useRef(animation);
   animRef.current = animation;
 
   const stateRef = useRef(state);
@@ -108,7 +113,14 @@ export function AvatarCanvas({ state, audioPlaying, subtitle, className }: Avata
         ctx.restore();
       } else {
         // Placeholder gradient while image loads
-        const grad = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, W * 0.5);
+        const grad = ctx.createRadialGradient(
+          W / 2,
+          H * 0.4,
+          0,
+          W / 2,
+          H * 0.4,
+          W * 0.5,
+        );
         grad.addColorStop(0, "#5a4a3a");
         grad.addColorStop(1, "#1a140f");
         ctx.fillStyle = grad;
@@ -120,7 +132,14 @@ export function AvatarCanvas({ state, audioPlaying, subtitle, className }: Avata
       // ── Glow overlay ──────────────────────────────────────────
       const glowColor = GLOW_COLOR[curState];
       if (glowColor && anim.glowIntensity > 0) {
-        const glowGrad = ctx.createRadialGradient(W / 2, H * 0.48, W * 0.1, W / 2, H * 0.48, W * 0.52);
+        const glowGrad = ctx.createRadialGradient(
+          W / 2,
+          H * 0.48,
+          W * 0.1,
+          W / 2,
+          H * 0.48,
+          W * 0.52,
+        );
         const alpha = anim.glowIntensity;
         glowGrad.addColorStop(0, "transparent");
         glowGrad.addColorStop(0.7, "transparent");
@@ -135,7 +154,7 @@ export function AvatarCanvas({ state, audioPlaying, subtitle, className }: Avata
       }
 
       // ── Mouth (lip) animation ─────────────────────────────────
-      if ((curState === "SPEAKING" && anim.mouthOpenness > 0.01)) {
+      if (curState === "SPEAKING" && anim.mouthOpenness > 0.01) {
         const mx = W * (MOUTH_REGION.relX + MOUTH_REGION.relW / 2);
         const my = H * (MOUTH_REGION.relY + MOUTH_REGION.relH / 2);
         const mw = W * MOUTH_REGION.relW;
@@ -153,9 +172,12 @@ export function AvatarCanvas({ state, audioPlaying, subtitle, className }: Avata
         ctx.beginPath();
         ctx.moveTo(mx - mw * 0.5, my);
         ctx.bezierCurveTo(
-          mx - mw * 0.25, my - openH * 0.6,
-          mx + mw * 0.25, my - openH * 0.6,
-          mx + mw * 0.5, my,
+          mx - mw * 0.25,
+          my - openH * 0.6,
+          mx + mw * 0.25,
+          my - openH * 0.6,
+          mx + mw * 0.5,
+          my,
         );
         ctx.strokeStyle = "rgba(160, 90, 70, 0.8)";
         ctx.lineWidth = 1.5;
@@ -165,9 +187,12 @@ export function AvatarCanvas({ state, audioPlaying, subtitle, className }: Avata
         ctx.beginPath();
         ctx.moveTo(mx - mw * 0.5, my);
         ctx.bezierCurveTo(
-          mx - mw * 0.25, my + openH * 0.8,
-          mx + mw * 0.25, my + openH * 0.8,
-          mx + mw * 0.5, my,
+          mx - mw * 0.25,
+          my + openH * 0.8,
+          mx + mw * 0.25,
+          my + openH * 0.8,
+          mx + mw * 0.5,
+          my,
         );
         ctx.stroke();
         ctx.restore();
@@ -175,18 +200,42 @@ export function AvatarCanvas({ state, audioPlaying, subtitle, className }: Avata
 
       // ── Eye blink overlay ─────────────────────────────────────
       if (anim.eyeOpenness < 0.95) {
-        const drawEyeLid = (ex: number, ey: number, erx: number, ery: number) => {
+        const drawEyeLid = (
+          ex: number,
+          ey: number,
+          erx: number,
+          ery: number,
+        ) => {
           const closeAmount = 1 - anim.eyeOpenness;
           ctx.save();
           ctx.beginPath();
           // upper lid sweeps down
-          ctx.ellipse(ex, ey, erx, ery * closeAmount * 2 + 1, 0, Math.PI, 0, true);
+          ctx.ellipse(
+            ex,
+            ey,
+            erx,
+            ery * closeAmount * 2 + 1,
+            0,
+            Math.PI,
+            0,
+            true,
+          );
           ctx.fillStyle = "rgba(60, 40, 30, 0.95)";
           ctx.fill();
           ctx.restore();
         };
-        drawEyeLid(W * LEFT_EYE.relX,  H * LEFT_EYE.relY,  W * LEFT_EYE.relRx,  H * LEFT_EYE.relRy);
-        drawEyeLid(W * RIGHT_EYE.relX, H * RIGHT_EYE.relY, W * RIGHT_EYE.relRx, H * RIGHT_EYE.relRy);
+        drawEyeLid(
+          W * LEFT_EYE.relX,
+          H * LEFT_EYE.relY,
+          W * LEFT_EYE.relRx,
+          H * LEFT_EYE.relRy,
+        );
+        drawEyeLid(
+          W * RIGHT_EYE.relX,
+          H * RIGHT_EYE.relY,
+          W * RIGHT_EYE.relRx,
+          H * RIGHT_EYE.relRy,
+        );
       }
 
       ctx.restore(); // end head tilt + breath
@@ -208,7 +257,7 @@ export function AvatarCanvas({ state, audioPlaying, subtitle, className }: Avata
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
         if (canvas.width !== width || canvas.height !== height) {
-          canvas.width  = Math.round(width  * devicePixelRatio);
+          canvas.width = Math.round(width * devicePixelRatio);
           canvas.height = Math.round(height * devicePixelRatio);
           const ctx = canvas.getContext("2d");
           if (ctx) ctx.scale(devicePixelRatio, devicePixelRatio);

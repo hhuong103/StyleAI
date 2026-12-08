@@ -12,23 +12,23 @@ export type AssistantState =
 
 export interface AvatarAnimationValues {
   mouthOpenness: number; // 0 = closed, 1 = fully open
-  eyeOpenness: number;   // 0 = closed, 1 = fully open
-  headTilt: number;      // degrees, -2 to 2
+  eyeOpenness: number; // 0 = closed, 1 = fully open
+  headTilt: number; // degrees, -2 to 2
   glowIntensity: number; // 0 to 1
-  breathScale: number;   // subtle scale factor ~1.0
+  breathScale: number; // subtle scale factor ~1.0
 }
 
 // Viseme map: each character/phoneme pattern -> openness 0–1
 const VOWEL_OPENNESS: Record<string, number> = {
   a: 0.85, // "ah"
   ă: 0.85,
-  â: 0.80,
+  â: 0.8,
   e: 0.65, // "eh"
   ê: 0.65,
   i: 0.45, // "ee"
   o: 0.75, // "oh"
   ô: 0.75,
-  ơ: 0.70,
+  ơ: 0.7,
   u: 0.55, // "oo"
   ư: 0.55,
   y: 0.45,
@@ -49,7 +49,13 @@ function parseSubtitleToVisemes(subtitle: string): Viseme[] {
     if (openness !== undefined) {
       // vowel → open mouth
       visemes.push({ openness, duration: 200 });
-    } else if (ch === " " || ch === "," || ch === "." || ch === "!" || ch === "?") {
+    } else if (
+      ch === " " ||
+      ch === "," ||
+      ch === "." ||
+      ch === "!" ||
+      ch === "?"
+    ) {
       // pause
       visemes.push({ openness: 0, duration: 120 });
     } else if (ch.match(/[a-zàáâãèéêìíòóôõùúýăđơư]/)) {
@@ -185,7 +191,11 @@ export function useAvatarAnimation(
       let glowIntensity = 0;
       if (curState === "LISTENING") {
         glowIntensity = 0.5 + 0.5 * Math.sin(elapsed * 0.004);
-      } else if (curState === "THINKING" || curState === "WORKING" || curState === "CONNECTING") {
+      } else if (
+        curState === "THINKING" ||
+        curState === "WORKING" ||
+        curState === "CONNECTING"
+      ) {
         glowIntensity = 0.4 + 0.3 * Math.sin(elapsed * 0.006);
       } else if (curState === "SPEAKING" && curAudio) {
         glowIntensity = 0.2 + 0.1 * Math.sin(elapsed * 0.01);
