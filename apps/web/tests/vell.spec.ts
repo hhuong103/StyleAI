@@ -884,7 +884,7 @@ for (const viewport of [
       await page.getByRole("button", { name: /Outfits 8/ }).click();
       await expect(page.locator(".vell-right")).toBeVisible();
     }
-    const panel = await page.locator(".vell-right").boundingBox();
+    const panel = page.locator(".vell-right");
     const cards = await page
       .locator(".vell-outfit-card")
       .evaluateAll((elements) =>
@@ -897,7 +897,49 @@ for (const viewport of [
     const columns = wide ? 4 : 3;
     expect(cards[0].top).toBeCloseTo(cards[columns - 1].top, 0);
     expect(cards[columns].top).toBeGreaterThan(cards[0].top);
-    expect(cards[7].bottom).toBeLessThan(panel!.y + panel!.height);
+    const grid = panel.locator(".vell-grid");
+    await expect(grid).toHaveCSS("overflow-y", "auto");
+    if (!wide) {
+      expect(
+        await grid.evaluate(
+          (element) => element.scrollHeight > element.clientHeight,
+        ),
+      ).toBe(true);
+    }
+    const lastCard = panel.locator(".vell-outfit-card").last();
+    // Align the bottom explicitly: scrollIntoViewIfNeeded can treat a nearly
+    // fully visible card as contained despite fractional grid dimensions.
+    await lastCard.evaluate((element) =>
+      element.scrollIntoView({
+        block: "end",
+        inline: "nearest",
+        behavior: "instant",
+      }),
+    );
+    await expect
+      .poll(() =>
+        lastCard.evaluate((element) => {
+          const cardBounds = element.getBoundingClientRect();
+          const gridBounds = element
+            .closest(".vell-grid")!
+            .getBoundingClientRect();
+          const panelBounds = element
+            .closest(".vell-right")!
+            .getBoundingClientRect();
+          // Allow one CSS pixel for fractional layout/scroll rounding.
+          return (
+            cardBounds.top >= Math.max(gridBounds.top, panelBounds.top) - 1 &&
+            cardBounds.bottom <=
+              Math.min(gridBounds.bottom, panelBounds.bottom) + 1
+          );
+        }),
+      )
+      .toBe(true);
+    if (!wide) {
+      expect(
+        await grid.evaluate((element) => element.scrollTop),
+      ).toBeGreaterThan(0);
+    }
     if (wide) {
       const figure = await page.locator(".vell-assistant-figure").boundingBox();
       expect(figure!.height / viewport.height).toBeCloseTo(0.43, 2);
