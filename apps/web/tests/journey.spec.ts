@@ -6,6 +6,7 @@ import {
   shopeeUrl,
 } from "../src/lib/runway";
 import { shopeeSearchUrl } from "../src/lib/shopee";
+import type { Product } from "../src/lib/types";
 import completeRecommendation from "../../../contracts/examples/recommendation.complete.json";
 
 test("Catalog Shopee links search by the exact saved product name", () => {
@@ -61,12 +62,58 @@ test("Catalog and product detail use the saved product name", async ({
   page,
   isMobile,
 }) => {
+  // This journey needs a saved listing even when CI uses the demo seed.
+  const product: Product = {
+    id: "20000000-0000-4000-8000-000000000001",
+    product_code: "CATALOG-LISTING-TEST",
+    name: "Double-lined oversized blazer",
+    brand: "Catalog fixture",
+    category: "BLAZER",
+    gender: "UNISEX",
+    color: "BLACK",
+    price_vnd: 450000,
+    base_price_vnd: 450000,
+    description: "Catalog listing fixture",
+    active: true,
+    available: true,
+    price_source: "REAL",
+    product_url:
+      "https://shopee.vn/Double-lined-oversized-blazer-i.123456789.987654321",
+    image: null,
+    images: [],
+    styles: ["FORMAL"],
+    occasions: ["INTERVIEW"],
+    variants: [
+      {
+        id: "30000000-0000-4000-8000-000000000001",
+        sku: "CATALOG-LISTING-M",
+        size_code: "M",
+        price_vnd: 450000,
+        price_override_vnd: null,
+        available: true,
+        active: true,
+      },
+    ],
+  };
+  await page.route(/\/api\/v1\/products(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      json: {
+        data: [product],
+        meta: { page: 1, page_size: 24, total: 1, total_pages: 1 },
+      },
+    }),
+  );
+  await page.route(`**/api/v1/products/${product.id}`, (route) =>
+    route.fulfill({ json: { data: product } }),
+  );
   await page.goto("/catalog");
-  await expect(page.locator(".product-card")).toHaveCount(24);
+  await expect(page.locator(".product-card")).toHaveCount(1);
 
   const firstProductName = page.locator(".product-card h3").first();
-  const savedName = await firstProductName.textContent();
-  expect(savedName).toBeTruthy();
+  await expect(firstProductName).toHaveText(product.name);
+  await expect(
+    page.getByRole("heading", { name: "Fewer pieces. Better choices." }),
+  ).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/₫|VND/u);
 
   if (isMobile) {
@@ -76,20 +123,20 @@ test("Catalog and product detail use the saved product name", async ({
     .locator(".language-switch")
     .getByRole("button", { name: "VI" })
     .click();
-  await expect(firstProductName).toHaveText(savedName!);
+  await expect(firstProductName).toHaveText(product.name);
   await expect(
     page.getByRole("heading", { name: "Chọn ít hơn. Hợp hơn." }),
   ).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/₫|VND/u);
   await page.locator(".product-card").first().click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(savedName!);
+  await expect(page).toHaveURL(`/shop/${product.id}`);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    product.name,
+  );
   const shopeeLink = page.getByRole("link", {
     name: "Xem đúng sản phẩm trên Shopee",
   });
-  const destination = new URL((await shopeeLink.getAttribute("href"))!);
-  expect(destination.hostname).toBe("shopee.vn");
-  expect(decodeURIComponent(destination.pathname)).toMatch(/-i\.\d+\.\d+$/u);
-  expect(destination.search).toBe("");
+  await expect(shopeeLink).toHaveAttribute("href", product.product_url!);
   await expect(shopeeLink).toHaveAttribute("target", "_blank");
 });
 
