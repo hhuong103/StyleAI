@@ -112,7 +112,11 @@ function Shelf({
   );
 }
 
-export function VirtualStore() {
+export function VirtualStore({
+  initialStudio = false,
+}: {
+  initialStudio?: boolean;
+}) {
   const [section, setSection] = useState<Section>("Clothing");
   const [selections, setSelections] = useState({ Clothing: 0, Women: 0 });
   const collection = section === "Women" ? "Women" : "Clothing";
@@ -125,7 +129,7 @@ export function VirtualStore() {
         typeof value === "function" ? value(previous[collection]) : value,
     }));
   }
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(initialStudio ? "studio" : null);
   const [mode, setMode] = useState<Mode>("free");
   const [shift, setShift] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);

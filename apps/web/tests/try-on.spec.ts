@@ -45,6 +45,9 @@ test("showroom keyboard selection, details, department restoration and layout", 
   });
   await page.goto("/try-on");
   await expect(selected(page, first)).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "Open fitting room", exact: true }),
+  ).toHaveCount(0);
   await rack(page).focus();
   await page.keyboard.press("ArrowRight");
   await expect(selected(page, second)).toHaveAttribute("aria-pressed", "true");
@@ -225,10 +228,7 @@ test("fitting room dataset loading, server error, retry and broken image fallbac
   await page.route("**/images/ar-dataset/v1/tshirt.png", (route) =>
     route.fulfill({ status: 404, body: "missing" }),
   );
-  await page.goto("/try-on");
-  await page
-    .getByRole("button", { name: "Open fitting room", exact: true })
-    .click();
+  await page.goto("/try-on?view=studio");
   const studio = page.getByRole("dialog", {
     name: "The Fitting Room",
     exact: true,

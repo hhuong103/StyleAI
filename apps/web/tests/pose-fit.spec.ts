@@ -131,10 +131,7 @@ test("real model initializes on blank camera and hides garments", async ({
       },
     });
   });
-  await page.goto("/try-on");
-  await page
-    .getByRole("button", { name: "Open fitting room", exact: true })
-    .click();
+  await page.goto("/try-on?view=studio");
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -191,10 +188,7 @@ test("stationary person is detected without requiring motion", async ({
       },
     });
   });
-  await page.goto("/try-on");
-  await page
-    .getByRole("button", { name: "Open fitting room", exact: true })
-    .click();
+  await page.goto("/try-on?view=studio");
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -287,10 +281,7 @@ test("camera can open before selecting a garment", async ({ page }) => {
       },
     }),
   );
-  await page.goto("/try-on");
-  await page
-    .getByRole("button", { name: "Open fitting room", exact: true })
-    .click();
+  await page.goto("/try-on?view=studio");
   await page
     .getByRole("button", { name: "Open camera before choosing clothes" })
     .click();

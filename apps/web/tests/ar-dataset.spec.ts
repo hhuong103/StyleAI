@@ -6,16 +6,7 @@ test("fitting room loads the AR dataset without catalog requests and serves tran
   page.on("request", (r) => {
     if (r.url().includes("/api/v1/products")) catalogRequests++;
   });
-  await page.goto("/try-on");
-  await expect(
-    page.getByRole("button", {
-      name: "Try on Summit Down Puffer",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Open fitting room", exact: true })
-    .click();
+  await page.goto("/try-on?view=studio");
   await expect(
     page.getByRole("heading", { name: "Ivory Cotton Tee" }),
   ).toBeVisible();
