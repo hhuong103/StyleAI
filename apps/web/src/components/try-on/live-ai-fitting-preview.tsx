@@ -30,7 +30,7 @@ export function LiveAIFittingPreview({
   const [attemptedId, setAttemptedId] = useState<string>();
   const [phase, setPhase] = useState<LivePhase>("off");
   const [message, setMessage] = useState(
-    "Mở camera để kiểm tra khung hình trước khi bắt đầu.",
+    "Open the camera to check your framing before starting.",
   );
   const [consent, setConsent] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -78,7 +78,7 @@ export function LiveAIFittingPreview({
       setPreparing(false);
       setCameraPending(false);
       controller.stop(
-        "Đã dừng phiên vì bạn rời màn hình thử đồ. Bấm mở camera để tiếp tục.",
+        "The session stopped because you left the fitting screen. Open the camera to continue.",
       );
     };
     const hidden = () => {
@@ -132,7 +132,7 @@ export function LiveAIFittingPreview({
         setMessage(
           error instanceof Error
             ? error.message
-            : "Không chuẩn bị được trang phục.",
+            : "Could not prepare the garment.",
         );
       }
     } finally {
@@ -162,7 +162,7 @@ export function LiveAIFittingPreview({
       } catch {
         if (!request.signal.aborted)
           setMessage(
-            "Không tải được mẫu mới; mẫu đang phát vẫn được giữ. Bấm thử lại.",
+            "Could not load the new garment; the current garment is still showing. Try again.",
           );
       } finally {
         if (!request.signal.aborted) setPreparing(false);
@@ -179,10 +179,10 @@ export function LiveAIFittingPreview({
       <header className="ai-fitting-header">
         <div>
           <span className="ai-eyebrow">VELL / LIVE AI FITTING</span>
-          <h2>Thử trang phục trong chuyển động</h2>
+          <h2>Try on garments in motion</h2>
           <p>
-            Chọn mẫu, kiểm tra camera rồi bắt đầu video AI. Mỗi lần thử một
-            trang phục.
+            Choose a garment, check your camera, then start the AI video. Try on
+            one garment at a time.
           </p>
         </div>
         <button
@@ -192,32 +192,32 @@ export function LiveAIFittingPreview({
             onClose();
           }}
         >
-          Đóng phòng thử
+          Close fitting room
         </button>
       </header>
 
       {status.isPending ? (
-        <p role="status">Đang kiểm tra dịch vụ Live AI…</p>
+        <p role="status">Checking the Live AI service…</p>
       ) : status.isError ? (
         <div className="ai-notice" role="alert">
-          Không kiểm tra được dịch vụ.{" "}
-          <button onClick={() => void status.refetch()}>Kiểm tra lại</button>
+          Could not check the service.{" "}
+          <button onClick={() => void status.refetch()}>Check again</button>
         </div>
       ) : !status.data?.configured ? (
         <div className="ai-notice" role="status">
-          <strong>Live AI chưa được kích hoạt</strong>
+          <strong>Live AI is not enabled yet</strong>
           <p>
-            Bạn vẫn có thể xem camera gốc. Quản trị viên cần kết nối dịch vụ
-            Decart để tạo video thử đồ.
+            You can still view the original camera feed. An administrator needs
+            to connect the Decart service to generate try-on videos.
           </p>
           <button onClick={() => void status.refetch()}>
-            Kiểm tra lại kết nối
+            Check connection again
           </button>
         </div>
       ) : (
         <p className="ai-service">
-          Lucy V-TON · Tối đa {status.data.maxSessionSeconds} giây/phiên · Cần
-          đăng nhập Vell
+          Lucy V-TON · Up to {status.data.maxSessionSeconds} seconds per session
+          · Vell sign-in required
         </p>
       )}
 
@@ -226,7 +226,7 @@ export function LiveAIFittingPreview({
       >
         <figure className="ai-original">
           <figcaption>
-            Camera gốc <span>Trên thiết bị</span>
+            Original camera <span>On device</span>
           </figcaption>
           <div className="ai-video-frame">
             <video
@@ -234,13 +234,14 @@ export function LiveAIFittingPreview({
               autoPlay
               playsInline
               muted
-              aria-label="Camera gốc"
+              aria-label="Original camera"
             />
             {!cameraReady && (
               <div className="ai-video-placeholder">
                 <Camera size={30} />
                 <p>
-                  Đứng trong vùng sáng, giữ đầu và vùng mặc đồ trong khung hình.
+                  Stand in a well-lit area and keep your head and the area where
+                  you wear the garment in frame.
                 </p>
               </div>
             )}
@@ -248,8 +249,8 @@ export function LiveAIFittingPreview({
         </figure>
         <figure>
           <figcaption>
-            Video thử đồ AI{" "}
-            <span>{phase === "live" ? "ĐANG PHÁT" : "CHƯA PHÁT"}</span>
+            AI try-on video{" "}
+            <span>{phase === "live" ? "LIVE" : "NOT LIVE"}</span>
           </figcaption>
           <div className="ai-video-frame">
             <video
@@ -257,11 +258,11 @@ export function LiveAIFittingPreview({
               autoPlay
               playsInline
               muted
-              aria-label="Video thử đồ AI"
+              aria-label="AI try-on video"
               onPlaying={() => session.current?.markRendered()}
               onError={() =>
                 session.current?.stop(
-                  "Không phát được video AI. Phiên đã dừng.",
+                  "Could not play the AI video. The session has stopped.",
                   true,
                 )
               }
@@ -271,8 +272,8 @@ export function LiveAIFittingPreview({
                 <Sparkles size={30} />
                 <p>
                   {phase === "connecting"
-                    ? "Đang chờ video từ AI…"
-                    : "Video AI sẽ xuất hiện tại đây sau khi bắt đầu."}
+                    ? "Waiting for AI video…"
+                    : "The AI video will appear here after you start."}
                 </p>
               </div>
             )}
@@ -282,18 +283,20 @@ export function LiveAIFittingPreview({
       <div className="ai-session-status">
         <p role={phase === "error" ? "alert" : "status"}>{message}</p>
         {active && (
-          <span aria-label="Thời gian phiên">
+          <span aria-label="Session duration">
             {seconds}s / {status.data?.maxSessionSeconds}s
           </span>
         )}
       </div>
       {(quality === "poor" || quality === "critical") && (
-        <p className="ai-notice">Kết nối yếu; video có thể trễ hoặc giật.</p>
+        <p className="ai-notice">
+          Weak connection; the video may lag or stutter.
+        </p>
       )}
 
       <div
         className="ai-garment-strip"
-        aria-label="Chọn trang phục cho video AI"
+        aria-label="Choose a garment for the AI video"
       >
         {garments
           .filter((g) => g.tryOnEnabled)
@@ -313,17 +316,17 @@ export function LiveAIFittingPreview({
       </div>
       <p className="ai-selected">
         {preparing
-          ? "Đang chuẩn bị trang phục…"
-          : `Đã chọn: ${selected?.name ?? "Chưa có trang phục"}`}
+          ? "Preparing garment…"
+          : `Selected: ${selected?.name ?? "No garment selected"}`}
         {phase === "live" &&
-          ` · Đang phát: ${garments.find((g) => g.id === appliedId)?.name ?? ""}`}
+          ` · Now showing: ${garments.find((g) => g.id === appliedId)?.name ?? ""}`}
       </p>
       {phase === "live" && !preparing && selected?.id !== appliedId && (
         <button
           className="ai-secondary"
           onClick={() => setAttemptedId(undefined)}
         >
-          Thử lại trang phục đã chọn
+          Retry selected garment
         </button>
       )}
       <label className="ai-consent">
@@ -334,9 +337,9 @@ export function LiveAIFittingPreview({
           onChange={(e) => setConsent(e.target.checked)}
         />
         <span>
-          Tôi đồng ý gửi video camera và ảnh trang phục tới Decart khi bắt đầu
-          AI. Dịch vụ sử dụng tín dụng của tài khoản được kết nối; micro luôn
-          tắt.
+          I agree to send camera video and garment images to Decart when
+          starting AI. The service uses credits from the connected account; the
+          microphone is always off.
         </span>
       </label>
       <div className="ai-actions">
@@ -347,7 +350,7 @@ export function LiveAIFittingPreview({
             onClick={() => void openCamera()}
           >
             <Camera size={17} />
-            {cameraPending ? "Đang mở camera…" : "Mở camera"}
+            {cameraPending ? "Opening camera…" : "Open camera"}
           </button>
         )}
         <button
@@ -363,12 +366,12 @@ export function LiveAIFittingPreview({
           }
         >
           <Sparkles size={17} />
-          {phase === "connecting" ? "Đang kết nối…" : "Bắt đầu Live AI"}
+          {phase === "connecting" ? "Connecting…" : "Start Live AI"}
         </button>
         {(cameraReady || cameraPending || active) && (
           <button className="ai-secondary" onClick={stop}>
             <CircleStop size={17} />
-            Dừng và tắt camera
+            Stop and turn off camera
           </button>
         )}
         <button
@@ -376,13 +379,14 @@ export function LiveAIFittingPreview({
           aria-pressed={compare}
           onClick={() => setCompare(!compare)}
         >
-          So sánh với camera gốc
+          Compare with original camera
         </button>
-        <Link href="/login">Đăng nhập</Link>
+        <Link href="/login">Sign in</Link>
       </div>
       <p className="ai-footnote">
-        Chuyển tab hoặc đóng phòng thử sẽ dừng phiên. Video AI có thể có độ trễ
-        và sai khác chi tiết; đây là xem trước hình ảnh, không phải đo kích cỡ.
+        Switching tabs or closing the fitting room will stop the session. AI
+        video may have delays and differences in detail; this is a visual
+        preview, not a size measurement.
       </p>
     </section>
   );

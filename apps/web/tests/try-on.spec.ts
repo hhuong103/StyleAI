@@ -32,7 +32,7 @@ async function openAI(page: Page) {
   await page
     .getByRole("button", { name: `Try on ${first}`, exact: true })
     .click();
-  await page.getByRole("button", { name: "AI trực tiếp", exact: true }).click();
+  await page.getByRole("button", { name: "Live AI", exact: true }).click();
   return page.getByRole("region", { name: "Live AI fitting room" });
 }
 
@@ -150,21 +150,19 @@ test("camera preview is opt-in, mode changes stop media, and no token is request
       () => (window as unknown as { cameraCalls: number }).cameraCalls,
     ),
   ).toBe(0);
-  await room.getByRole("button", { name: "Mở camera", exact: true }).click();
+  await room.getByRole("button", { name: "Open camera", exact: true }).click();
   await expect(
-    room.getByRole("button", { name: "Dừng và tắt camera" }),
+    room.getByRole("button", { name: "Stop and turn off camera" }),
   ).toBeVisible();
   await expect(
-    room.getByRole("button", { name: "Bắt đầu Live AI" }),
+    room.getByRole("button", { name: "Start Live AI" }),
   ).toBeDisabled();
   expect(
     await page.evaluate(
       () => (window as unknown as { cameraCalls: number }).cameraCalls,
     ),
   ).toBe(1);
-  await page
-    .getByRole("button", { name: "Thử nghiệm miễn phí", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Free demo", exact: true }).click();
   await expect(room).toHaveCount(0);
   await expect
     .poll(() =>
@@ -200,11 +198,9 @@ test("hanging garments without verified AR assets offer photo mode without reque
   await page
     .getByRole("button", { name: `Try on ${first}`, exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Camera trên máy", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Local camera", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("status")).toContainText(
-    "Chọn chế độ Ảnh AI",
+    "Choose AI Photo mode",
   );
   await expect(
     page.getByRole("region", { name: "Body-tracked fitting preview" }),
@@ -385,9 +381,9 @@ test("closing during camera permission stops a late stream", async ({
     });
   });
   const room = await openAI(page);
-  await room.getByRole("button", { name: "Mở camera", exact: true }).click();
+  await room.getByRole("button", { name: "Open camera", exact: true }).click();
   await expect(
-    room.getByRole("button", { name: "Đang mở camera…", exact: true }),
+    room.getByRole("button", { name: "Opening camera…", exact: true }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "Close panel", exact: true }).click();
   await page.evaluate(() =>

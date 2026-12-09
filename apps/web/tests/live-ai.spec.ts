@@ -1,10 +1,40 @@
 import { test, expect } from "@playwright/test";
+import { ApiError } from "../src/lib/api";
+import { providerMessage } from "../src/lib/decart-live";
 import {
   LiveAISession,
   type ConnectCallbacks,
   type VideoConnection,
   type LivePhase,
 } from "../src/lib/live-ai-session";
+
+test("Live AI API errors use English messages instead of backend text", () => {
+  for (const [status, code, expected] of [
+    [401, "UNAUTHORIZED", "Sign in to Vell before starting Live AI."],
+    [503, "LIVE_NOT_CONFIGURED", "Live AI is not enabled on the server yet."],
+    [
+      429,
+      "LIVE_RATE_LIMITED",
+      "You have opened too many sessions. Try again later.",
+    ],
+    [
+      503,
+      "LIVE_PROVIDER_AUTH",
+      "The server does not have access to Live AI yet.",
+    ],
+    [503, "LIVE_PROVIDER_CREDITS", "The Live AI account needs more credits."],
+    [
+      502,
+      "LIVE_PROVIDER_UNAVAILABLE",
+      "Could not connect to Live AI. Try again.",
+    ],
+    [500, "UNKNOWN", "Could not start Live AI. Try again later."],
+  ] as const) {
+    expect(
+      providerMessage(new ApiError(status, code, "Backend error text")),
+    ).toBe(expected);
+  }
+});
 
 function fakeStream() {
   let stopped = false;
@@ -145,7 +175,7 @@ test("Snap pilot reports missing Lens", async ({ page }) => {
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
-  await page.getByRole("button", { name: "Snap · Áo 3D trực tiếp" }).click();
+  await page.getByRole("button", { name: "Snap · Live 3D garment" }).click();
   await expect(page.getByLabel("Snap 3D fitting pilot")).toBeVisible();
   await page.locator(".ai-fitting .ai-primary").click();
   await expect(
@@ -195,14 +225,14 @@ test("try-on opens AI with the selected garment without requesting camera or tok
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
   await page
-    .getByRole("button", { name: "AI · Thử đồ trực tiếp", exact: true })
+    .getByRole("button", { name: "Live AI try-on", exact: true })
     .click();
   const room = page.getByRole("region", { name: "Live AI fitting room" });
   await expect(room).toBeVisible();
-  await expect(room).toContainText("Live AI chưa được kích hoạt");
+  await expect(room).toContainText("Live AI is not enabled yet");
   await expect(room.locator(".ai-selected")).toContainText("Ivory Cotton Tee");
   await expect(
-    room.getByRole("button", { name: "Bắt đầu Live AI" }),
+    room.getByRole("button", { name: "Start Live AI" }),
   ).toBeDisabled();
   await page
     .getByRole("region", { name: "The Fitting Room", exact: true })
@@ -229,7 +259,7 @@ test("try-on opens AI with the selected garment without requesting camera or tok
     path: test.info().outputPath(`ai-room-${test.info().project.name}.png`),
     fullPage: true,
   });
-  await room.getByRole("button", { name: "Đóng phòng thử" }).click();
+  await room.getByRole("button", { name: "Close fitting room" }).click();
   await expect(room).toHaveCount(0);
 });
 
@@ -269,17 +299,19 @@ test("AI camera denial is recoverable and never starts generation", async ({
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
   await page
-    .getByRole("button", { name: "AI · Thử đồ trực tiếp", exact: true })
+    .getByRole("button", { name: "Live AI try-on", exact: true })
     .click();
   const room = page.getByRole("region", { name: "Live AI fitting room" });
-  await room.getByRole("button", { name: "Mở camera", exact: true }).click();
-  await expect(room.getByRole("alert")).toContainText("Không mở được camera");
+  await room.getByRole("button", { name: "Open camera", exact: true }).click();
+  await expect(room.getByRole("alert")).toContainText(
+    "Could not open the camera",
+  );
   expect(tokenRequests).toBe(0);
   await expect(
-    room.getByRole("button", { name: "Mở camera", exact: true }),
+    room.getByRole("button", { name: "Open camera", exact: true }),
   ).toBeEnabled();
   await expect(
-    room.getByRole("button", { name: "Bắt đầu Live AI" }),
+    room.getByRole("button", { name: "Start Live AI" }),
   ).toBeDisabled();
 });
 
@@ -315,11 +347,11 @@ test("photo AI uploads, generates, compares and downloads", async ({
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
   await page
-    .getByRole("button", { name: "Ảnh AI · Chất lượng cao", exact: true })
+    .getByRole("button", { name: "AI Photo · High quality", exact: true })
     .click();
-  const room = page.getByRole("region", { name: "Thử đồ bằng ảnh AI" });
+  const room = page.getByRole("region", { name: "AI photo try-on" });
   const generate = room.getByRole("button", {
-    name: "Tạo ảnh thử đồ AI",
+    name: "Generate AI try-on image",
     exact: true,
   });
   await expect(generate).toBeDisabled();
@@ -331,15 +363,15 @@ test("photo AI uploads, generates, compares and downloads", async ({
       mimeType: "image/png",
       buffer: Buffer.from(image.split(",")[1], "base64"),
     });
-  await expect(room.getByAltText("Ảnh gốc của bạn")).toBeVisible();
+  await expect(room.getByAltText("Your original photo")).toBeVisible();
   await expect(generate).toBeDisabled();
   expect(generationRequests).toBe(0);
   await room.getByRole("checkbox").check();
   await generate.click();
   await expect(
-    room.getByRole("link", { name: "Tải ảnh kết quả" }),
+    room.getByRole("link", { name: "Download result image" }),
   ).toHaveAttribute("href", image);
-  await room.getByRole("button", { name: "So sánh trước / sau" }).click();
+  await room.getByRole("button", { name: "Compare before / after" }).click();
   await expect(room.locator(".photo-original")).toBeHidden();
   expect(generationRequests).toBe(1);
   expect(
@@ -377,27 +409,31 @@ test("free demo is opt-in and imports real image files for comparison", async ({
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
-  const room = page.getByRole("region", { name: "Thử đồ AI miễn phí" });
+  const room = page.getByRole("region", { name: "Free AI try-on" });
   await expect(room).toBeVisible();
   await expect(room.locator("iframe")).toHaveCount(0);
   await expect(
-    room.getByRole("link", { name: "Tải ảnh trang phục đã chọn" }),
+    room.getByRole("link", { name: "Download the selected garment image" }),
   ).toHaveAttribute("href", "/images/ar-dataset/v1/tshirt.png");
-  await room.getByRole("button", { name: "Mở demo trong trang" }).click();
+  await room
+    .getByRole("button", { name: "Open the demo on this page" })
+    .click();
   await expect(room.locator("iframe")).toHaveAttribute(
     "src",
     "https://fashn-ai-fashn-vton-1-5.hf.space",
   );
-  await room.getByRole("button", { name: "Đóng demo nhúng" }).click();
+  await room.getByRole("button", { name: "Close the embedded demo" }).click();
   await room
-    .getByLabel("Chọn ảnh gốc để so sánh")
+    .getByLabel("Choose an original photo to compare")
     .setInputFiles("public/images/ar-dataset/v1/tshirt.png");
-  await expect(room.getByAltText("Ảnh gốc của bạn")).toBeVisible();
+  await expect(room.getByAltText("Your original photo")).toBeVisible();
   await room
-    .getByLabel("Nhập ảnh kết quả từ demo")
+    .getByLabel("Import the result image from the demo")
     .setInputFiles("public/images/ar-dataset/v1/shirt.png");
-  await expect(room.getByAltText("Ảnh thử đồ nhập từ demo")).toBeVisible();
-  await room.getByRole("button", { name: "So sánh trước / sau" }).click();
+  await expect(
+    room.getByAltText("Try-on image imported from the demo"),
+  ).toBeVisible();
+  await room.getByRole("button", { name: "Compare before / after" }).click();
   await expect(room.locator(".photo-original")).toBeHidden();
   expect(
     await page.evaluate(
@@ -408,7 +444,11 @@ test("free demo is opt-in and imports real image files for comparison", async ({
     path: test.info().outputPath(`free-demo-${test.info().project.name}.png`),
     fullPage: true,
   });
-  await room.getByRole("button", { name: "Xóa ảnh trong phòng thử" }).click();
-  await expect(room.getByAltText("Ảnh thử đồ nhập từ demo")).toHaveCount(0);
+  await room
+    .getByRole("button", { name: "Clear photos from the fitting room" })
+    .click();
+  await expect(
+    room.getByAltText("Try-on image imported from the demo"),
+  ).toHaveCount(0);
   expect(paidCalls).toBe(0);
 });

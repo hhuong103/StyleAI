@@ -11,19 +11,25 @@ export type LiveAIStatus = {
 
 export function providerMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401)
-      return "Hãy đăng nhập Vell trước khi bắt đầu Live AI.";
-    return error.message;
+    if (error.status === 401) return "Sign in to Vell before starting Live AI.";
+    const messages: Record<string, string> = {
+      LIVE_NOT_CONFIGURED: "Live AI is not enabled on the server yet.",
+      LIVE_RATE_LIMITED: "You have opened too many sessions. Try again later.",
+      LIVE_PROVIDER_AUTH: "The server does not have access to Live AI yet.",
+      LIVE_PROVIDER_CREDITS: "The Live AI account needs more credits.",
+      LIVE_PROVIDER_UNAVAILABLE: "Could not connect to Live AI. Try again.",
+    };
+    return messages[error.code] ?? "Could not start Live AI. Try again later.";
   }
   const code =
     typeof error === "object" && error && "code" in error
       ? String(error.code)
       : "";
   if (code.includes("INSUFFICIENT") || code.includes("CREDIT"))
-    return "Tài khoản Live AI cần bổ sung tín dụng.";
+    return "The Live AI account needs more credits.";
   if (code.includes("AUTH") || code.includes("TOKEN"))
-    return "Không xác thực được Live AI. Hãy đăng nhập lại hoặc kiểm tra cấu hình máy chủ.";
-  return "Kết nối Live AI bị gián đoạn. Phiên đã dừng; bạn có thể thử lại.";
+    return "Could not authenticate Live AI. Sign in again or check the server configuration.";
+  return "The Live AI connection was interrupted. The session has stopped; you can try again.";
 }
 
 export const decartDependencies: LiveDependencies = {
@@ -70,7 +76,7 @@ export const decartDependencies: LiveDependencies = {
         onConnectionChange: (state) => {
           if (state === "reconnecting" || state === "disconnected")
             callbacks.failure(
-              "Luồng AI đã ngắt. Phiên đã dừng; bấm bắt đầu để kết nối lại.",
+              "The AI stream disconnected. The session has stopped; press start to reconnect.",
             );
         },
       });
@@ -83,7 +89,7 @@ export const decartDependencies: LiveDependencies = {
       );
       connection.on("sessionEnded", () =>
         callbacks.failure(
-          "Dịch vụ đã kết thúc phiên Live AI. Kiểm tra tín dụng hoặc thử lại sau.",
+          "The service ended the Live AI session. Check your credits or try again later.",
         ),
       );
       return connection;
@@ -98,10 +104,10 @@ export async function garmentReference(
   signal: AbortSignal,
 ): Promise<GarmentReference> {
   if (!product.arAsset || !product.metadata)
-    throw new Error("Trang phục chưa có ảnh tham chiếu.");
+    throw new Error("This garment does not have a reference image yet.");
   const response = await fetch(product.arAsset, { signal });
   if (!response.ok)
-    throw new Error("Không tải được ảnh trang phục. Hãy thử lại.");
+    throw new Error("Could not load the garment image. Try again.");
   const bitmap = await createImageBitmap(await response.blob());
   try {
     signal.throwIfAborted();
@@ -129,7 +135,7 @@ export async function garmentReference(
         (blob) =>
           blob
             ? resolve(blob)
-            : reject(new Error("Không chuẩn bị được ảnh trang phục.")),
+            : reject(new Error("Could not prepare the garment image.")),
         "image/jpeg",
         0.94,
       ),

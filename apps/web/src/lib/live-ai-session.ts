@@ -54,7 +54,7 @@ export class LiveAISession {
     if (this.source || this.busy || this.disposed) return;
     this.busy = true;
     const epoch = ++this.epoch;
-    this.events.state("off", "Đang chờ quyền truy cập camera…");
+    this.events.state("off", "Waiting for camera permission…");
     try {
       const stream = await this.deps.camera();
       if (epoch !== this.epoch || this.disposed) {
@@ -64,16 +64,19 @@ export class LiveAISession {
       this.source = stream;
       stream.getVideoTracks().forEach((track) =>
         track.addEventListener("ended", () => {
-          if (epoch === this.epoch) this.stop("Camera đã ngắt kết nối.", true);
+          if (epoch === this.epoch) this.stop("The camera disconnected.", true);
         }),
       );
       this.events.local(stream);
-      this.events.state("camera", "Camera gốc · Chưa gửi video tới AI");
+      this.events.state(
+        "camera",
+        "Original camera · Video has not been sent to AI",
+      );
     } catch {
       if (epoch === this.epoch)
         this.events.state(
           "error",
-          "Không mở được camera. Kiểm tra quyền truy cập và thử lại.",
+          "Could not open the camera. Check access permissions and try again.",
         );
     } finally {
       if (epoch === this.epoch) this.busy = false;
@@ -89,12 +92,12 @@ export class LiveAISession {
     this.abort = abort;
     this.events.state(
       "connecting",
-      "Đang kết nối AI · Chờ video thử đồ đầu tiên…",
+      "Connecting to AI · Waiting for the first try-on video…",
     );
     this.firstFrameTimer = setTimeout(() => {
       if (!this.rendered && epoch === this.epoch)
         this.stop(
-          "Chưa nhận được video AI. Phiên đã dừng; hãy kiểm tra kết nối rồi thử lại.",
+          "No AI video received yet. The session has stopped; check your connection and try again.",
           true,
         );
     }, 45_000);
@@ -104,7 +107,7 @@ export class LiveAISession {
       this.events.elapsed(elapsed);
       if (elapsed >= maxSeconds)
         this.stop(
-          "Phiên đã đạt giới hạn thời gian. Bấm mở camera để bắt đầu phiên mới.",
+          "The session reached its time limit. Press Open camera to start a new session.",
         );
     }, 1000);
     try {
@@ -140,7 +143,7 @@ export class LiveAISession {
         this.stop(
           error instanceof Error
             ? error.message
-            : "Không kết nối được Live AI.",
+            : "Could not connect to Live AI.",
           true,
         );
     }
@@ -150,7 +153,7 @@ export class LiveAISession {
     if (!this.active || !this.output || this.disposed) return;
     this.rendered = true;
     clearTimeout(this.firstFrameTimer);
-    this.events.state("live", "Đang thử đồ bằng video AI");
+    this.events.state("live", "Trying on garments with AI video");
   }
 
   async change(reference: GarmentReference): Promise<boolean> {
@@ -166,7 +169,7 @@ export class LiveAISession {
     } catch {
       if (epoch === this.epoch)
         this.stop(
-          "Không đổi được trang phục. Phiên đã dừng để tránh hiển thị sai mẫu.",
+          "Could not change the garment. The session has stopped to avoid showing the wrong item.",
           true,
         );
       return false;
@@ -175,7 +178,7 @@ export class LiveAISession {
     }
   }
 
-  stop(message = "Đã dừng AI và tắt camera.", error = false) {
+  stop(message = "AI stopped and camera turned off.", error = false) {
     ++this.epoch;
     this.active = false;
     this.busy = false;

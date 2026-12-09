@@ -21,7 +21,7 @@ function collection(
     tryOnEnabled: false,
     source: "GENERATED",
     description:
-      "Mẫu trang phục minh họa được tạo bằng AI. Chọn Thử đồ để thử trên ảnh của bạn.",
+      "An AI-generated garment preview. Select Try On to see it in your own photo.",
   }));
 }
 

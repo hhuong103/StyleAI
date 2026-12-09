@@ -9,7 +9,7 @@ async function dataURL(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Không đọc được ảnh."));
+    reader.onerror = () => reject(new Error("Unable to read the image."));
     reader.readAsDataURL(blob);
   });
 }
@@ -59,7 +59,7 @@ export function PhotoFittingPreview({
       !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
       file.size > 8_000_000
     ) {
-      setError("Chọn ảnh JPEG, PNG hoặc WebP, tối đa 8MB.");
+      setError("Choose a JPEG, PNG, or WebP image up to 8MB.");
       return;
     }
     try {
@@ -69,7 +69,7 @@ export function PhotoFittingPreview({
         setResult(null);
       }
     } catch {
-      setError("Không đọc được ảnh. Hãy chọn lại.");
+      setError("Unable to read the image. Please select it again.");
     }
   }
   async function generate() {
@@ -88,7 +88,7 @@ export function PhotoFittingPreview({
       garment = product.name;
     try {
       const response = await fetch(product.arAsset);
-      if (!response.ok) throw new Error("Không tải được ảnh trang phục.");
+      if (!response.ok) throw new Error("Unable to load the garment image.");
       const reference = await dataURL(await response.blob());
       if (!alive.current) return;
       const { data } = await api<{ image: string }>(
@@ -107,7 +107,12 @@ export function PhotoFittingPreview({
       if (alive.current) setResult({ image: data.image, original, garment });
     } catch (e) {
       if (alive.current)
-        setError(e instanceof Error ? e.message : "Không tạo được ảnh.");
+        setError(
+          e instanceof Error &&
+            !/[\u0102-\u01b0\u1ea0-\u1ef9Đđ]/u.test(e.message)
+            ? e.message
+            : "Unable to generate the image. Please check the service and try again.",
+        );
     } finally {
       pending.current = false;
       if (alive.current) setBusy(false);
@@ -117,44 +122,47 @@ export function PhotoFittingPreview({
     <section
       className="ai-fitting photo-fitting"
       ref={panel}
-      aria-label="Thử đồ bằng ảnh AI"
+      aria-label="AI photo try-on"
       aria-busy={busy}
     >
       <header className="ai-fitting-header">
         <div>
           <span className="ai-eyebrow">VELL / PHOTO TRY-ON</span>
-          <h2>Nhìn thấy mình trong trang phục mới</h2>
+          <h2>See yourself in a new outfit</h2>
           <p>
-            Chụp hoặc tải ảnh rõ người, chọn đồ rồi tạo ảnh thử trên chính bạn.
+            Take or upload a clear photo of yourself, choose a garment, and
+            generate an image of yourself wearing it.
           </p>
         </div>
         <button className="ai-secondary" onClick={onClose}>
-          Đóng phòng thử
+          Close fitting room
         </button>
       </header>
       {status.isPending ? (
-        <p role="status">Đang kiểm tra dịch vụ…</p>
+        <p role="status">Checking service availability…</p>
       ) : status.isError ? (
         <p role="alert">
-          Không kiểm tra được dịch vụ.{" "}
-          <button onClick={() => void status.refetch()}>Thử lại kết nối</button>
+          Unable to check service availability.{" "}
+          <button onClick={() => void status.refetch()}>
+            Retry connection
+          </button>
         </p>
       ) : !status.data?.configured ? (
         <div className="ai-notice" role="status">
-          <strong>Chưa kết nối FASHN</strong>
+          <strong>FASHN is not connected yet</strong>
           <p>
-            Thêm FASHN_API_KEY trên máy chủ để tạo ảnh. Bạn có thể chuẩn bị ảnh
-            và chọn đồ trước.
+            Add FASHN_API_KEY on the server to generate images. You can prepare
+            your photo and choose a garment in the meantime.
           </p>
           <button onClick={() => void status.refetch()}>
-            Kiểm tra lại kết nối
+            Check connection again
           </button>
         </div>
       ) : null}
       <div className="photo-inputs">
         <div>
           <label className="ai-secondary">
-            Tải ảnh của bạn
+            Upload your photo
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -163,7 +171,7 @@ export function PhotoFittingPreview({
             />
           </label>
           <label className="ai-secondary">
-            Chụp ảnh bằng điện thoại
+            Take a photo with your phone
             <input
               type="file"
               accept="image/*"
@@ -173,8 +181,9 @@ export function PhotoFittingPreview({
             />
           </label>
           <p>
-            Đứng thẳng, đủ sáng, tay không che trang phục. Ảnh toàn thân cho
-            quần hoặc váy. JPEG, PNG, WebP · tối đa 8MB.
+            Stand upright in good lighting with your arms away from your
+            clothing. Use a full-body photo for pants, skirts, or dresses. JPEG,
+            PNG, WebP · up to 8MB.
           </p>
           {photo && (
             <button
@@ -186,40 +195,40 @@ export function PhotoFittingPreview({
                 setResult(null);
               }}
             >
-              Xóa ảnh
+              Remove photo
             </button>
           )}
         </div>
         <figure>
           {product?.arAsset && <img src={product.arAsset} alt={product.name} />}
           <figcaption>
-            Đang chọn: {product?.name ?? "Chưa chọn trang phục"}
+            Selected: {product?.name ?? "No garment selected"}
           </figcaption>
         </figure>
       </div>
       <div className={`photo-results ${compare ? "" : "photo-result-only"}`}>
         <figure className="photo-original">
-          <figcaption>Ảnh gốc</figcaption>
+          <figcaption>Original photo</figcaption>
           {photo ? (
-            <img src={result?.original ?? photo} alt="Ảnh gốc của bạn" />
+            <img src={result?.original ?? photo} alt="Your original photo" />
           ) : (
-            <div className="photo-empty">Ảnh của bạn sẽ xuất hiện ở đây</div>
+            <div className="photo-empty">Your photo will appear here</div>
           )}
         </figure>
         <figure>
           <figcaption>
-            {result ? `Kết quả · ${result.garment}` : "Ảnh thử đồ AI"}
+            {result ? `Result · ${result.garment}` : "AI try-on image"}
           </figcaption>
           {result ? (
             <img
               src={result.image}
-              alt={`Bạn mặc ${result.garment} — ảnh AI`}
+              alt={`You wearing ${result.garment} — AI-generated image`}
             />
           ) : (
             <div className="photo-empty" role="status">
               {busy
-                ? "Đang tạo ảnh chất lượng cao… Có thể mất vài phút."
-                : "Kết quả xuất hiện sau khi tạo ảnh"}
+                ? "Generating a high-quality image… This may take a few minutes."
+                : "Your result will appear after the image is generated"}
             </div>
           )}
         </figure>
@@ -232,8 +241,9 @@ export function PhotoFittingPreview({
           onChange={(e) => setConsent(e.target.checked)}
         />
         <span>
-          Tôi có quyền sử dụng ảnh và đồng ý gửi ảnh người cùng trang phục tới
-          FASHN khi bấm tạo. Mỗi lần tạo sử dụng tín dụng dịch vụ.
+          I have permission to use this photo and agree to send the person and
+          garment images to FASHN when I click generate. Each generation uses
+          service credits.
         </span>
       </label>
       <div className="ai-actions">
@@ -248,7 +258,7 @@ export function PhotoFittingPreview({
           }
           onClick={() => void generate()}
         >
-          {busy ? "Đang tạo ảnh…" : "Tạo ảnh thử đồ AI"}
+          {busy ? "Generating image…" : "Generate AI try-on image"}
         </button>
         {result && (
           <>
@@ -257,18 +267,18 @@ export function PhotoFittingPreview({
               aria-pressed={compare}
               onClick={() => setCompare(!compare)}
             >
-              So sánh trước / sau
+              Compare before / after
             </button>
             <a
               className="ai-secondary"
               href={result.image}
               download="vell-try-on.png"
             >
-              Tải ảnh kết quả
+              Download result image
             </a>
           </>
         )}
-        <a href="/login">Đăng nhập để tạo ảnh</a>
+        <a href="/login">Sign in to generate images</a>
       </div>
       {error && (
         <p role="alert" className="ai-notice">
@@ -276,9 +286,9 @@ export function PhotoFittingPreview({
         </p>
       )}
       <p className="ai-footnote">
-        Try-On Max · Chất lượng cao · 2K · Mỗi lần thử một món. Ảnh AI có thể
-        sai khác chi tiết và không xác nhận kích cỡ thực tế. Đóng trang không
-        hủy tác vụ đã gửi tới dịch vụ.
+        Try-On Max · High quality · 2K · One garment per try-on. AI images may
+        have inaccurate details and do not confirm the actual fit. Closing the
+        page does not cancel requests already sent to the service.
       </p>
     </section>
   );

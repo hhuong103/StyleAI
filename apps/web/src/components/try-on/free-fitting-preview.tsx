@@ -11,13 +11,13 @@ async function readPhoto(file: File): Promise<string> {
     !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
     file.size > 8_000_000
   )
-    throw new Error("Chọn ảnh JPEG, PNG hoặc WebP, tối đa 8MB.");
+    throw new Error("Choose a JPEG, PNG, or WebP image up to 8MB.");
   const bitmap = await createImageBitmap(file);
   bitmap.close();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Không đọc được ảnh."));
+    reader.onerror = () => reject(new Error("Unable to read the image."));
     reader.readAsDataURL(file);
   });
 }
@@ -37,7 +37,7 @@ export function FreeFittingPreview({
   const [compare, setCompare] = useState(true);
   const [error, setError] = useState("");
   const [resultName, setResultName] = useState(
-    product?.name ?? "Trang phục trong demo",
+    product?.name ?? "Garment in the demo",
   );
   const epoch = useRef({ person: 0, result: 0 });
   const panel = useRef<HTMLElement>(null);
@@ -61,7 +61,7 @@ export function FreeFittingPreview({
       } else setResult({ image, name: resultName });
     } catch (e) {
       if (current === epoch.current[kind])
-        setError(e instanceof Error ? e.message : "Không đọc được ảnh.");
+        setError(e instanceof Error ? e.message : "Unable to read the image.");
     }
   }
   const category =
@@ -71,34 +71,35 @@ export function FreeFittingPreview({
         ? "one-pieces"
         : "tops";
   return (
-    <section ref={panel} className="ai-fitting" aria-label="Thử đồ AI miễn phí">
+    <section ref={panel} className="ai-fitting" aria-label="Free AI try-on">
       <header className="ai-fitting-header">
         <div>
           <span className="ai-eyebrow">VELL / COMMUNITY DEMO</span>
-          <h2>Thử đồ AI bằng GPU đám mây</h2>
+          <h2>AI try-on with a cloud GPU</h2>
           <p>
-            Bản thử nghiệm dùng demo FASHN VTON v1.5. Không cần GPU trên máy
-            hoặc API key thương mại.
+            This preview uses the FASHN VTON v1.5 demo. No local GPU or
+            commercial API key is needed.
           </p>
         </div>
         <button className="ai-secondary" onClick={onClose}>
-          Đóng phòng thử
+          Close fitting room
         </button>
       </header>
       <div className="ai-notice">
-        <strong>Demo công cộng · Có giới hạn sử dụng</strong>
+        <strong>Public demo · Usage limits apply</strong>
         <p>
-          Có thể cần đăng nhập Hugging Face, xếp hàng hoặc chờ cấp lại hạn mức
-          GPU. Nếu có yêu cầu nâng cấp trả phí, bạn có thể chờ thay vì nâng cấp.
-          Ảnh chỉ gửi tới demo khi bạn tự tải lên trong demo.
+          You may need to sign in to Hugging Face, join a queue, or wait for
+          your GPU quota to reset. If prompted to upgrade to a paid plan, you
+          can wait instead. Photos are only sent to the demo when you upload
+          them there yourself.
         </p>
       </div>
       <ol className="free-steps">
         <li>
-          <strong>Chuẩn bị ảnh và trang phục</strong>
+          <strong>Prepare your photo and garment</strong>
           <p>
-            Chọn ảnh rõ người, đủ sáng, tay không che vùng mặc đồ. Tải trang
-            phục bên dưới về máy.
+            Choose a clear, well-lit photo of yourself with your arms away from
+            the clothing area. Download the garment image below to your device.
           </p>
           <div className="ai-actions">
             {product?.arAsset && (
@@ -107,11 +108,11 @@ export function FreeFittingPreview({
                 href={product.arAsset}
                 download={`${product.id}.png`}
               >
-                Tải ảnh trang phục đã chọn
+                Download the selected garment image
               </a>
             )}
             <label className="ai-secondary">
-              Chọn ảnh gốc để so sánh
+              Choose an original photo to compare
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -120,27 +121,27 @@ export function FreeFittingPreview({
             </label>
           </div>
           <p>
-            Đang chọn: <strong>{product?.name ?? "Chưa chọn đồ"}</strong> ·
-            Category: <code>{category}</code> · Photo Type:{" "}
+            Selected: <strong>{product?.name ?? "No garment selected"}</strong>{" "}
+            · Category: <code>{category}</code> · Photo Type:{" "}
             <code>flat-lay</code>
           </p>
         </li>
         <li>
-          <strong>Tạo ảnh trên demo FASHN</strong>
+          <strong>Generate an image in the FASHN demo</strong>
           <p>
-            Tải ảnh bạn vào Person Image, ảnh trang phục vào Garment Image. Chọn
-            Category và Photo Type như trên, rồi bấm Try On. Khi hoàn tất, tải
-            Try-On Result về máy.
+            Upload your photo to Person Image and the garment image to Garment
+            Image. Set Category and Photo Type as shown above, then click Try
+            On. When finished, download the Try-On Result to your device.
           </p>
           <div className="ai-actions">
             <button
               className="ai-primary"
               onClick={() => {
                 setOpened(true);
-                setResultName(product?.name ?? "Trang phục trong demo");
+                setResultName(product?.name ?? "Garment in the demo");
               }}
             >
-              Mở demo trong trang
+              Open the demo on this page
             </button>
             <a
               className="ai-secondary"
@@ -148,22 +149,22 @@ export function FreeFittingPreview({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Mở demo ở tab mới
+              Open the demo in a new tab
             </a>
           </div>
           <p>
-            Đây là ứng dụng bên ngoài. Ảnh và lựa chọn trong Vell không tự
-            chuyển sang demo.
+            This is an external app. Your photos and selections in Vell are not
+            automatically transferred to the demo.
           </p>
         </li>
         <li>
-          <strong>Đưa kết quả về phòng thử</strong>
+          <strong>Bring the result into the fitting room</strong>
           <p>
-            Chọn ảnh kết quả vừa tải để so sánh trên Vell. Đổi tên nếu bạn đã
-            thử mẫu khác trong demo.
+            Choose the result image you just downloaded to compare it in Vell.
+            Update the name if you tried a different garment in the demo.
           </p>
           <label>
-            Tên trang phục trong kết quả
+            Garment name in the result
             <input
               className="free-result-name"
               value={resultName}
@@ -171,7 +172,7 @@ export function FreeFittingPreview({
             />
           </label>
           <label className="ai-secondary free-import">
-            Nhập ảnh kết quả từ demo
+            Import the result image from the demo
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -185,15 +186,15 @@ export function FreeFittingPreview({
           <div className="ai-actions">
             <strong>FASHN VTON v1.5 / Hugging Face</strong>
             <button className="ai-secondary" onClick={() => setOpened(false)}>
-              Đóng demo nhúng
+              Close the embedded demo
             </button>
           </div>
           <p>
-            Nếu khung bên dưới không tải hoặc yêu cầu đăng nhập, hãy dùng “Mở
-            demo ở tab mới”.
+            If the frame below does not load or asks you to sign in, use “Open
+            the demo in a new tab”.
           </p>
           <iframe
-            title="Demo FASHN thử đồ AI"
+            title="FASHN AI try-on demo"
             src={EMBED}
             loading="lazy"
             referrerPolicy="no-referrer"
@@ -211,24 +212,30 @@ export function FreeFittingPreview({
             className={`photo-results ${compare ? "" : "photo-result-only"}`}
           >
             <figure className="photo-original">
-              <figcaption>Ảnh gốc</figcaption>
+              <figcaption>Original photo</figcaption>
               {person ? (
-                <img src={person} alt="Ảnh gốc của bạn" />
+                <img src={person} alt="Your original photo" />
               ) : (
-                <div className="photo-empty">Chọn ảnh gốc để so sánh</div>
+                <div className="photo-empty">
+                  Choose an original photo to compare
+                </div>
               )}
             </figure>
             <figure>
               <figcaption>
                 {result
-                  ? `Kết quả nhập từ demo · ${result.name}`
-                  : "Chưa nhập kết quả"}
+                  ? `Result imported from the demo · ${result.name}`
+                  : "No result imported yet"}
               </figcaption>
               {result ? (
-                <img src={result.image} alt="Ảnh thử đồ nhập từ demo" />
+                <img
+                  src={result.image}
+                  alt="Try-on image imported from the demo"
+                />
               ) : (
                 <div className="photo-empty">
-                  Tạo ảnh trong demo rồi nhập kết quả tại bước 3
+                  Generate an image in the demo, then import the result in step
+                  3
                 </div>
               )}
             </figure>
@@ -240,7 +247,7 @@ export function FreeFittingPreview({
                 aria-pressed={compare}
                 onClick={() => setCompare(!compare)}
               >
-                So sánh trước / sau
+                Compare before / after
               </button>
             )}
             <button
@@ -252,15 +259,16 @@ export function FreeFittingPreview({
                 setResult(null);
               }}
             >
-              Xóa ảnh trong phòng thử
+              Clear photos from the fitting room
             </button>
           </div>
         </>
       )}
       <p className="ai-footnote">
-        Ảnh so sánh chỉ nằm trong phiên trang này, không lưu vào tài khoản Vell.
-        Xóa ảnh tại đây không xóa ảnh đã gửi tới Hugging Face. Kết quả AI có thể
-        sai chi tiết và không xác nhận kích cỡ thực tế.
+        Comparison photos are only kept for this page session and are not saved
+        to your Vell account. Clearing photos here does not delete photos sent
+        to Hugging Face. AI results may have inaccurate details and do not
+        confirm the actual fit.
       </p>
     </section>
   );

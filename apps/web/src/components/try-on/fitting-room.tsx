@@ -214,7 +214,7 @@ export function VirtualClothingRack() {
         </Link>
         <span className="fitting-wordmark">
           VELL / THE FITTING ROOM
-          <span>CHỌN TRANG PHỤC · MỞ CAMERA · THỬ TRÊN CHÍNH BẠN</span>
+          <span>CHOOSE A GARMENT · OPEN YOUR CAMERA · TRY IT ON</span>
         </span>
         <a href="/images/ar-dataset/v1/manifest.json" download>
           Dataset metadata
@@ -229,7 +229,7 @@ export function VirtualClothingRack() {
             setCameraOpen(true);
           }}
         >
-          Tải ảnh để thử đồ AI
+          Upload a photo for AI try-on
         </button>
         <button
           className="ai-secondary"
@@ -239,11 +239,11 @@ export function VirtualClothingRack() {
             setCameraOpen(true);
           }}
         >
-          Mở camera trước khi chọn đồ
+          Open camera before choosing clothes
         </button>
         {cameraOpen && cameraMode === "local" && (
           <button className="ai-secondary" onClick={() => setOutfit({})}>
-            Xem camera gốc
+            View original camera
           </button>
         )}
       </div>
@@ -342,36 +342,36 @@ export function VirtualClothingRack() {
       )}
       {cameraOpen && (
         <div>
-          <nav className="ai-mode-picker" aria-label="Chế độ thử đồ">
+          <nav className="ai-mode-picker" aria-label="Try-on modes">
             <button
               aria-pressed={cameraMode === "free"}
               onClick={() => setCameraMode("free")}
             >
-              Thử nghiệm miễn phí
+              Free demo
             </button>
             <button
               aria-pressed={cameraMode === "photo"}
               onClick={() => setCameraMode("photo")}
             >
-              Ảnh AI · Chất lượng cao
+              AI Photo · High quality
             </button>
             <button
               aria-pressed={cameraMode === "ai"}
               onClick={() => setCameraMode("ai")}
             >
-              AI · Thử đồ trực tiếp
+              Live AI try-on
             </button>
             <button
               aria-pressed={cameraMode === "local"}
               onClick={() => setCameraMode("local")}
             >
-              Xem trước trên máy
+              Local preview
             </button>
             <button
               aria-pressed={cameraMode === "snap"}
               onClick={() => setCameraMode("snap")}
             >
-              Snap · Áo 3D trực tiếp
+              Snap · Live 3D garment
             </button>
           </nav>
           {cameraMode === "free" ? (
@@ -424,8 +424,8 @@ export function VirtualClothingRack() {
         />
       )}
       <p className="rack-footnote">
-        Video AI thử trang phục theo chuyển động của bạn. Bản xem trước trên máy
-        là mô phỏng, không thay thế quần áo gốc.
+        AI video previews garments as you move. The local preview is a
+        simulation and does not replace your original clothing.
       </p>
     </section>
   );

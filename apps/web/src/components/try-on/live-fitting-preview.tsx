@@ -19,7 +19,7 @@ export function LiveFittingPreview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(outfit);
   latest.current = outfit;
-  const [message, setMessage] = useState("Đang tải bộ nhận diện cơ thể…");
+  const [message, setMessage] = useState("Loading body detection…");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -35,7 +35,7 @@ export function LiveFittingPreview({
       lastInference = 0;
     const smoother = new PoseSmoother();
     setError("");
-    setMessage("Đang tải bộ nhận diện cơ thể…");
+    setMessage("Loading body detection…");
     function stop() {
       stream?.getTracks().forEach((t) => t.stop());
       cancelAnimationFrame(frame);
@@ -84,7 +84,7 @@ export function LiveFittingPreview({
           )
         )
           throw new Error("Unexpected segmentation labels");
-        setMessage("Đang chờ quyền truy cập camera…");
+        setMessage("Waiting for camera permission…");
         const next = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: "user",
@@ -103,7 +103,9 @@ export function LiveFittingPreview({
           t.addEventListener("ended", () => {
             if (!cancelled) {
               stop();
-              setError("Camera đã ngắt kết nối. Hãy kết nối và thử lại.");
+              setError(
+                "The camera was disconnected. Reconnect it and try again.",
+              );
             }
           }),
         );
@@ -228,20 +230,20 @@ export function LiveFittingPreview({
             }
             setMessage(
               !hasSelection
-                ? "Đứng vào khung hướng dẫn, sau đó chọn trang phục trên giá đồ."
+                ? "Stand within the guide, then choose a garment from the rack."
                 : count
-                  ? "Áo bám theo vai, khuỷu tay và cổ tay · Giữ tư thế chính diện"
+                  ? "The top follows your shoulders, elbows and wrists · Keep facing the camera"
                   : !pose
-                    ? "Chưa nhận diện được người. Đứng trong vùng sáng và giữ vai, hông trong khung hình; không cần giơ tay."
+                    ? "No person detected yet. Stand in a well-lit area and keep your shoulders and hips in frame; no need to raise your arms."
                     : !torsoDetected
-                      ? "Đã thấy người. Lùi lại để camera thấy rõ cả hai vai và hông."
-                      : "Đã nhận diện cơ thể. Trang phục chưa đủ điểm để hiển thị; với quần/váy cần thấy cả chân.",
+                      ? "Person detected. Step back so the camera can clearly see both shoulders and hips."
+                      : "Body detected. There are not enough tracking points to display the garment yet; trousers and skirts require your legs to be visible too.",
             );
             result.close();
           } catch {
             stop();
             setError(
-              "Không thể tiếp tục nhận diện cơ thể. Hãy thử lại camera.",
+              "Could not continue body detection. Try the camera again.",
             );
           }
         }
@@ -251,8 +253,8 @@ export function LiveFittingPreview({
           stop();
           setError(
             e instanceof DOMException && e.name === "NotAllowedError"
-              ? "Camera access was denied. Cho phép camera trong trình duyệt rồi thử lại."
-              : "Không khởi động được camera hoặc model nhận diện. Kiểm tra kết nối và thử lại.",
+              ? "Camera access was denied. Allow camera access in your browser and try again."
+              : "Could not start the camera or detection model. Check your connection and try again.",
           );
         }
       }
@@ -270,16 +272,18 @@ export function LiveFittingPreview({
     <section className="rack-live" aria-label="Body-tracked fitting preview">
       <div className="rack-live-header">
         <div>
-          <strong>Live camera · Trang phục 3D thử nghiệm</strong>
+          <strong>Live camera · Experimental 3D garments</strong>
           <p>
-            Áo tự căn theo thân và chuyển động tay. Giữ vai và hông trong khung
-            hình; không cần giơ tay để hiện áo. Xử lý camera ngay trên thiết bị.
-            Ivory Cotton Tee dùng mẫu áo phông 3D tự dựng với thân trước/sau và
-            tay áo nối liền. Các mẫu khác vẫn là hình học thử nghiệm. Chưa tái
-            tạo chính xác sản phẩm, xóa áo đang mặc hoặc đo độ vừa vặn thực tế.
+            The top aligns with your torso and arm movements. Keep your
+            shoulders and hips in frame; no need to raise your arms to display
+            the top. Camera processing happens on your device. Ivory Cotton Tee
+            uses a custom-built 3D T-shirt model with front and back panels and
+            connected sleeves. Other garments still use experimental geometry.
+            This does not yet reproduce products accurately, remove the top you
+            are wearing, or measure actual fit.
           </p>
           <a href="/models/garments/vell-pilot-tee.glb" download>
-            Tải mẫu áo phông 3D (.glb)
+            Download the 3D T-shirt model (.glb)
           </a>
         </div>
         <button onClick={onClose}>Close camera</button>

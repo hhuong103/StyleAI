@@ -9,7 +9,7 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState(
-    "Thử nghiệm một mẫu áo 3D từ Lens Snap. Mẫu trong Lens có thể khác ảnh trên giá đồ.",
+    "Try an experimental 3D top from a Snap Lens. The garment in the Lens may differ from the image on the rack.",
   );
   function stop() {
     generation.current++;
@@ -22,7 +22,7 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
     const hide = () => {
       if (document.hidden) {
         stop();
-        setMessage("Đã tắt camera. Bấm bắt đầu để tiếp tục.");
+        setMessage("Camera turned off. Press start to continue.");
       }
     };
     document.addEventListener("visibilitychange", hide);
@@ -56,14 +56,15 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
         cache: "no-store",
         signal: AbortSignal.timeout(15000),
       });
-      if (!response.ok) throw new Error("Không tải được cấu hình Snap.");
+      if (!response.ok)
+        throw new Error("Could not load the Snap configuration.");
       const config = await response.json();
       if (stale()) return;
       if (!config.configured)
         throw new Error(
-          "Chưa có Lens áo 3D và cấu hình Camera Kit. Cần tài khoản Snap, Web API token, Lens Group ID và Lens ID để chạy thử.",
+          "Missing 3D garment Lens and Camera Kit configuration. A Snap account, Web API token, Lens Group ID and Lens ID are required to try it.",
         );
-      setMessage("Đang tải Snap Camera Kit và Lens áo…");
+      setMessage("Loading Snap Camera Kit and the garment Lens…");
       const { bootstrapCameraKit, createMediaStreamSource, Transform2D } =
         await import("@snap/camera-kit");
       const kit = await bootstrapCameraKit({ apiToken: config.apiToken });
@@ -73,7 +74,9 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
       session.events.addEventListener("error", () => {
         if (id === generation.current) {
           stop();
-          setMessage("Lens gặp lỗi. Camera đã tắt; kiểm tra Lens và thử lại.");
+          setMessage(
+            "The Lens encountered an error. Camera turned off; check the Lens and try again.",
+          );
         }
       });
       const lens = await kit.lensRepository.loadLens(
@@ -98,21 +101,21 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
       );
       if (stale()) return;
       if (!(await session.applyLens(lens)))
-        throw new Error("Không áp dụng được Lens áo.");
+        throw new Error("Could not apply the garment Lens.");
       if (stale()) return;
       await session.play();
       if (stale()) return;
       setRunning(true);
       setMessage(
-        "Lens đang chạy. Hãy thử đứng yên, gập tay, bắt chéo tay và xoay người để kiểm tra áo.",
+        "The Lens is running. Try standing still, bending your arms, crossing your arms and turning to test the top.",
       );
     } catch (error) {
       release();
       if (id === generation.current)
         setMessage(
-          error instanceof Error && error.message.startsWith("Chưa có")
+          error instanceof Error && error.message.startsWith("Missing")
             ? error.message
-            : "Không khởi động được Snap. Kiểm tra quyền camera, Web token, Lens Group và quyền truy cập Lens.",
+            : "Could not start Snap. Check camera permissions, the Web token, Lens Group and Lens access permissions.",
         );
     } finally {
       if (id === generation.current) setBusy(false);
@@ -123,8 +126,8 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
       <header className="ai-fitting-header">
         <div>
           <span className="ai-eyebrow">VELL / SNAP CAMERA KIT</span>
-          <h2>Thử nghiệm áo 3D trực tiếp</h2>
-          <p>Một Lens áo · Theo dõi cơ thể · Kiểm chứng tay áo và che khuất</p>
+          <h2>Live 3D top experiment</h2>
+          <p>One garment Lens · Body tracking · Sleeve and occlusion testing</p>
         </div>
         <button
           className="ai-secondary"
@@ -133,7 +136,7 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
             onClose();
           }}
         >
-          Đóng phòng thử
+          Close fitting room
         </button>
       </header>
       <p role="status">{message}</p>
@@ -154,22 +157,22 @@ export function SnapFittingPreview({ onClose }: { onClose: () => void }) {
           disabled={busy || running}
           onClick={() => void start()}
         >
-          {busy ? "Đang tải…" : "Bắt đầu thử áo 3D"}
+          {busy ? "Loading…" : "Start 3D top try-on"}
         </button>
         <button
           className="ai-secondary"
           onClick={() => {
             stop();
-            setMessage("Đã tắt camera.");
+            setMessage("Camera turned off.");
           }}
         >
-          Dừng camera
+          Stop camera
         </button>
       </div>
       <p className="ai-footnote">
-        Bắt đầu sẽ tải Lens và kết nối dịch vụ Snap. Micro tắt. Chất lượng áo
-        phụ thuộc mô hình 3D và thiết lập vật lý trong Lens; chưa có kết quả
-        kiểm chứng trên người thật.
+        Starting will load the Lens and connect to Snap services. The microphone
+        is off. Garment quality depends on the 3D model and physics settings in
+        the Lens; results have not yet been validated on real people.
       </p>
     </section>
   );

@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ArrowLeft, ArrowRight, Camera, ShoppingBag, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, X } from "lucide-react";
 import { FittingRoom } from "@/components/try-on/fitting-room";
 import { FreeFittingPreview } from "@/components/try-on/free-fitting-preview";
 import { PhotoFittingPreview } from "@/components/try-on/photo-fitting-preview";
@@ -283,14 +283,6 @@ export function VirtualStore() {
           </Link>
           <Brand small />
           <span className={styles.headerNote}>VIRTUAL SHOWROOM</span>
-          <button
-            className={styles.bagButton}
-            aria-label="Open fitting room"
-            onClick={() => setPanel("studio")}
-          >
-            <ShoppingBag size={16} />
-            <span>Fitting room</span>
-          </button>
         </header>
         <div
           key={
@@ -464,12 +456,13 @@ export function VirtualStore() {
           {panel === "info" && (
             <div className={styles.info}>
               <p>
-                Kéo giá áo hoặc dùng phím ← → để khám phá. Chọn một trang phục
-                để xem chi tiết và thử trên ảnh hoặc camera.
+                Drag the clothing rack or use the ← → keys to explore. Select a
+                garment to view its details and try it on using a photo or
+                camera.
               </p>
               <p>
-                Chuyển khu trưng bày bằng thanh danh mục phía dưới. Túi và giày
-                là hình tham chiếu từ video, chưa hỗ trợ thử đồ.
+                Use the departments below to explore the showroom. Bags and
+                shoes are reference displays and do not support try-on yet.
               </p>
               <Link href="/vell">← Back to Vell</Link>
             </div>
@@ -495,8 +488,8 @@ export function VirtualStore() {
                 />
               }
               <p>
-                Mẫu trưng bày tham chiếu từ cửa hàng ảo. Chức năng thử đồ hiện
-                hỗ trợ trang phục trong mục Clothing.
+                A reference display from the virtual showroom. Try-on is
+                currently available for garments in the clothing collections.
               </p>
               <button
                 className={styles.primary}
@@ -516,13 +509,13 @@ export function VirtualStore() {
           )}
           {panel === "try" && (
             <div className={styles.tryPanel}>
-              <nav className="ai-mode-picker" aria-label="Chế độ thử đồ">
+              <nav className="ai-mode-picker" aria-label="Try-on modes">
                 {(
                   [
-                    ["free", "Thử nghiệm miễn phí"],
-                    ["photo", "Ảnh AI"],
-                    ["ai", "AI trực tiếp"],
-                    ["local", "Camera trên máy"],
+                    ["free", "Free demo"],
+                    ["photo", "AI Photo"],
+                    ["ai", "Live AI"],
+                    ["local", "Local camera"],
                     ["snap", "Snap 3D"],
                   ] as const
                 ).map(([value, label]) => (
@@ -553,7 +546,7 @@ export function VirtualStore() {
                 <SnapFittingPreview onClose={close} />
               ) : !selection ? (
                 <p role="status">
-                  Chọn chế độ Ảnh AI để thử mẫu áo này trên ảnh của bạn.
+                  Choose AI Photo mode to try this garment in your own photo.
                 </p>
               ) : (
                 <LiveFittingPreview

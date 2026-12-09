@@ -139,10 +139,10 @@ test("real model initializes on blank camera and hides garments", async ({
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
   await page
-    .getByRole("button", { name: "Xem trước trên máy", exact: true })
+    .getByRole("button", { name: "Local preview", exact: true })
     .click();
   await expect(
-    page.getByText("Chưa nhận diện được người", { exact: false }),
+    page.getByText("No person detected yet", { exact: false }),
   ).toBeVisible({ timeout: 60000 });
   const preview = page.getByLabel("Live camera preview");
   await expect(preview).toBeVisible();
@@ -199,11 +199,11 @@ test("stationary person is detected without requiring motion", async ({
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
   await page
-    .getByRole("button", { name: "Xem trước trên máy", exact: true })
+    .getByRole("button", { name: "Local preview", exact: true })
     .click();
-  await expect(page.getByText("Áo bám theo vai", { exact: false })).toBeVisible(
-    { timeout: 45000 },
-  );
+  await expect(
+    page.getByText("The top follows your shoulders", { exact: false }),
+  ).toBeVisible({ timeout: 45000 });
   await page.screenshot({
     path: test
       .info()
@@ -292,13 +292,13 @@ test("camera can open before selecting a garment", async ({ page }) => {
     .getByRole("button", { name: "Open fitting room", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Mở camera trước khi chọn đồ" })
+    .getByRole("button", { name: "Open camera before choosing clothes" })
     .click();
   await page
-    .getByRole("button", { name: "Xem trước trên máy", exact: true })
+    .getByRole("button", { name: "Local preview", exact: true })
     .click();
   await expect(
-    page.getByText("Đứng vào khung hướng dẫn", { exact: false }),
+    page.getByText("Stand within the guide", { exact: false }),
   ).toBeVisible({ timeout: 25000 });
   await page
     .getByLabel("Live camera preview")
@@ -308,7 +308,7 @@ test("camera can open before selecting a garment", async ({ page }) => {
     .getByRole("button", { name: "Select Ivory Cotton Tee", exact: true })
     .click();
   await expect(page.getByLabel("Your outfit")).toBeVisible();
-  await page.getByRole("button", { name: "Xem camera gốc" }).click();
+  await page.getByRole("button", { name: "View original camera" }).click();
   await expect(page.getByLabel("Your outfit")).toHaveCount(0);
   await page.getByRole("button", { name: "Close camera" }).click();
 });

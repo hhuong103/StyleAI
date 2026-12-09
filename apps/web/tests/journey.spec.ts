@@ -7,7 +7,7 @@ import {
 } from "../src/lib/runway";
 import { shopeeSearchUrl } from "../src/lib/shopee";
 import type { Product } from "../src/lib/types";
-import completeRecommendation from "../../../contracts/examples/recommendation.complete.json";
+import completeRecommendation from "./fixtures/recommendation.complete.json";
 
 test("Catalog Shopee links search by the exact saved product name", () => {
   const destination = new URL(
