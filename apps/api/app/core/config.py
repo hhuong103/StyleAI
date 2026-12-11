@@ -7,6 +7,7 @@ from pathlib import Path
 class Settings:
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///./fashion.db")
     app_env: str = os.getenv("APP_ENV", "development")
+    demo_mode: bool = os.getenv("STYLEAI_DEMO", "false").lower() == "true"
     app_origin: str = os.getenv("APP_ORIGIN", "http://localhost:3000")
     secret: str = os.getenv("JWT_SECRET", "local-development-only-change-before-deploy-000000")
     google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
@@ -34,6 +35,17 @@ class Settings:
     vell_job_timeout_seconds: int = int(os.getenv("VELL_JOB_TIMEOUT_SECONDS", "540"))
 
     def validate(self):
+        if self.demo_mode and any(
+            (
+                self.gemini_api_key,
+                self.fashn_api_key,
+                self.decart_api_key,
+                self.openai_api_key,
+                self.openrouter_api_key,
+                self.vell_voice_enabled,
+            )
+        ):
+            raise RuntimeError("Free demo requires AI keys to be empty and voice to be disabled")
         if not 30 <= self.vell_job_timeout_seconds <= 1800:
             raise RuntimeError("VELL_JOB_TIMEOUT_SECONDS must be between 30 and 1800")
         if self.app_env == "production":

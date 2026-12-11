@@ -446,11 +446,213 @@ async function event(page: Page, value: object) {
   );
 }
 
+test("All recognized customer speech remains visible after 100 turns and reconnect", async ({
+  page,
+}) => {
+  await mockVoice(page);
+  const assistant = await open(page);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Boolean((window as any).voiceHarness.channel?.onmessage),
+      ),
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    const channel = (window as any).voiceHarness.channel;
+    for (let index = 0; index < 105; index++)
+      channel.onmessage({
+        data: JSON.stringify({
+          type: "conversation.item.input_audio_transcription.completed",
+          item_id: `speech-${index}`,
+          transcript: `Unrelated sentence ${index}. I had a long day.`,
+        }),
+      });
+  });
+  const log = assistant.getByRole("log", { name: "Conversation transcript" });
+  await expect(log.locator('[data-role="user"]')).toHaveCount(105);
+  await expect(log).toContainText("Unrelated sentence 0.");
+  await assistant.getByRole("button", { name: "End Conversation" }).click();
+  await expect(log).toBeVisible();
+  await assistant
+    .getByRole("button", { name: "Talk to VELL", exact: true })
+    .click();
+  await expect(log.locator('[data-role="user"]')).toHaveCount(105);
+});
+
+test("Local speech that never starts falls back without trapping the conversation", async ({
+  page,
+}) => {
+  await mockVoice(page);
+  await page.route("**/api/v1/vell/voice/config", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          configured: true,
+          provider: "local",
+          transport: "push_to_talk",
+          max_session_seconds: 600,
+        },
+      },
+    }),
+  );
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      value: class {
+        constructor(public text: string) {}
+      },
+    });
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => [
+          { name: "Microsoft Zira", lang: "en-US", localService: true },
+        ],
+        cancel() {},
+        speak() {},
+      },
+    });
+  });
+  let speechRequests = 0;
+  await page.route("**/api/v1/vell/voice/turns/speech", (route) => {
+    speechRequests++;
+    return route.fulfill({ json: { data: { audio: "dGVzdA==" } } });
+  });
+  const assistant = await open(page);
+  await expect.poll(() => speechRequests).toBe(1);
+  await page.evaluate(() => (window as any).voiceHarness.audio.onended());
+  await expect(
+    assistant.getByRole("button", { name: "Start speaking" }),
+  ).toBeVisible();
+});
+
+test("A long recording continues after 20 seconds and submits every segment", async ({
+  page,
+}) => {
+  await mockVoice(page);
+  await page.route("**/api/v1/vell/voice/config", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          configured: true,
+          transport: "push_to_talk",
+          max_session_seconds: 600,
+        },
+      },
+    }),
+  );
+  await page.addInitScript(() => {
+    // Model a customer saying a phrase and then pausing. The old silence
+    // monitor closed the mic here before they could resume their sentence.
+    class PauseAudioContext {
+      started = performance.now();
+      createMediaStreamSource() {
+        return { connect() {}, disconnect() {} };
+      }
+      createAnalyser() {
+        const started = this.started;
+        return {
+          fftSize: 2048,
+          getFloatTimeDomainData(samples: Float32Array) {
+            const time = performance.now() - started;
+            samples.fill(time < 800 || (time > 7000 && time < 8000) ? 0.1 : 0);
+          },
+        };
+      }
+      resume() {
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+    Object.defineProperty(window, "AudioContext", { value: PauseAudioContext });
+    class Recorder {
+      static isTypeSupported() {
+        return true;
+      }
+      state = "inactive";
+      ondataavailable?: (event: { data: Blob }) => void;
+      onstop?: () => void;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        queueMicrotask(() => {
+          this.ondataavailable?.({ data: new Blob(["recorded segment"]) });
+          this.onstop?.();
+        });
+      }
+    }
+    Object.defineProperty(window, "MediaRecorder", { value: Recorder });
+  });
+  let transcriptions = 0;
+  await page.route("**/api/v1/vell/voice/turns/transcribe", (route) => {
+    transcriptions++;
+    return route.fulfill({
+      json: {
+        data: {
+          text:
+            transcriptions === 1
+              ? "Hello, I had a long day."
+              : "Could you suggest an outfit for a small party?",
+        },
+      },
+    });
+  });
+  await page.route("**/api/v1/vell/voice/turns/chat", (route) => {
+    expect(route.request().postDataJSON().messages.at(-1).content).toBe(
+      "Hello, I had a long day.\nCould you suggest an outfit for a small party?",
+    );
+    return route.fulfill({
+      json: {
+        data: {
+          role: "assistant",
+          content: "For your party outfit, should I match male or female?",
+        },
+      },
+    });
+  });
+  await page.route("**/api/v1/vell/voice/turns/speech", (route) =>
+    route.fulfill({ json: { data: { audio: "dGVzdA==" } } }),
+  );
+  const assistant = await open(page);
+  await expect(assistant).toHaveAttribute("data-state", "speaking");
+  await page.evaluate(() => (window as any).voiceHarness.audio.onended());
+  await page.clock.install();
+  await assistant.getByRole("button", { name: "Start speaking" }).click();
+  await expect(assistant.getByRole("status")).toContainText(
+    "Take pauses freely",
+  );
+  await page.clock.fastForward(6500);
+  await expect(
+    assistant.getByRole("button", { name: "Send message" }),
+  ).toBeVisible();
+  expect(transcriptions).toBe(0);
+  await page.clock.fastForward(13501);
+  await expect(
+    assistant.getByRole("button", { name: "Send message" }),
+  ).toBeVisible();
+  expect(transcriptions).toBe(0);
+  await assistant.getByRole("button", { name: "Send message" }).click();
+  const log = assistant.getByRole("log");
+  await expect(log).toContainText("Hello, I had a long day.");
+  await expect(log).toContainText(
+    "Could you suggest an outfit for a small party?",
+  );
+  expect(transcriptions).toBe(2);
+});
+
 for (const intake of [
   { text: "male", category: "everyday", gender: "MALE" },
   { text: "female", category: "everyday", gender: "FEMALE" },
   {
     text: "could you suggest me an outfit for a party",
+    category: "party",
+    gender: null,
+  },
+  {
+    text: "could you suggest me an outfit for a small party",
     category: "party",
     gender: null,
   },
@@ -574,6 +776,10 @@ for (const intake of [
     );
     expect(transcriptions).toBe(intake.typed ? 0 : 1);
     expect(spoken.at(-1)).toBe(expectedQuestion);
+    if (intake.text.includes("small party")) {
+      await page.evaluate(() => (window as any).voiceHarness.audio.onended());
+      await page.screenshot({ path: test.info().outputPath("mira-chat.png") });
+    }
   });
 }
 

@@ -3,16 +3,20 @@
 import base64
 import binascii
 import io
+import logging
 import threading
+import time
 
 import av
 import numpy as np
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.modules.vell.occasion_intent import occasion_category
 
 _gate = threading.Lock()
 _model = None
+logger = logging.getLogger("styleai.voice")
 
 
 def load_model():
@@ -49,6 +53,7 @@ def transcription_prompt(preferences: dict | None) -> str | None:
 
 
 def transcribe(data: str, format: str, *, prompt: str | None = None) -> dict:
+    started = time.monotonic()
     try:
         raw = base64.b64decode(data, validate=True)
     except (ValueError, binascii.Error) as exc:
@@ -110,11 +115,17 @@ def transcribe(data: str, format: str, *, prompt: str | None = None) -> dict:
                 initial_prompt=prompt,
                 temperature=0,
             )
-            text = " ".join(segment.text.strip() for segment in segments).strip()[:2000]
+            text = " ".join(segment.text.strip() for segment in segments).strip()
         except Exception as exc:
             raise AppError(
                 503, "VOICE_STT_FAILED", "Không chép lời được lượt nói. Hãy thử lại."
             ) from exc
+        logger.info(
+            "mira_stt duration_ms=%d chars=%d category=%s",
+            round((time.monotonic() - started) * 1000),
+            len(text),
+            occasion_category(text) or "unknown",
+        )
         return {"text": text}
     finally:
         _gate.release()

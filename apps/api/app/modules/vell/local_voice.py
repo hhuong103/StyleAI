@@ -104,6 +104,16 @@ def _tools_for_turn(tools, messages):
     return [tool for tool in tools if tool["function"]["name"] in names]
 
 
+def _last_measurement(pattern, text):
+    """Use the latest stated value, excluding explicitly negated measurements."""
+    matches = [
+        match
+        for match in re.finditer(pattern, text)
+        if not re.search(r"\b(?:not|isn't|isn’t|wasn't|wasn’t)\s*$", text[: match.start()])
+    ]
+    return matches[-1] if matches else None
+
+
 def _consultation_arguments(text, memory):
     """Merge explicit facts from this turn with the persisted consultation brief."""
     lowered = text.lower()
@@ -169,13 +179,17 @@ def _consultation_arguments(text, memory):
         }
         explicit["age_group"] = words.get(decade.group(1), decade.group(1))
 
-    height = re.search(r"\b(\d{3}(?:\.\d+)?)\s*(?:cm|centimeters?|centimetres?)\b", lowered)
-    meters = re.search(r"\b(1\.\d{1,2}|2\.\d{1,2})\s*(?:m|meters?|metres?)\b", lowered)
-    weight = re.search(r"\b(\d{2,3}(?:\.\d+)?)\s*(?:kg|kilograms?|kilos?)\b", lowered)
-    if height and 100 <= float(height.group(1)) <= 250:
-        explicit["height_cm"] = float(height.group(1))
-    elif meters:
-        explicit["height_cm"] = round(float(meters.group(1)) * 100, 1)
+    height = _last_measurement(
+        r"\b(\d{3}(?:\.\d+)?|[12]\.\d{1,2})\s*(cm|centimeters?|centimetres?|m|meters?|metres?)\b",
+        lowered,
+    )
+    weight = _last_measurement(r"\b(\d{2,3}(?:\.\d+)?)\s*(?:kg|kilograms?|kilos?)\b", lowered)
+    if height and height.group(2) in ("m", "meter", "meters", "metre", "metres"):
+        height_value = round(float(height.group(1)) * 100, 1)
+    else:
+        height_value = float(height.group(1)) if height else None
+    if height_value is not None and 100 <= height_value <= 250:
+        explicit["height_cm"] = height_value
     if weight and 25 <= float(weight.group(1)) <= 350:
         explicit["weight_kg"] = float(weight.group(1))
     numeric = re.fullmatch(r"\s*(\d{2,3}(?:\.\d+)?)[.!?\s]*", lowered)
@@ -343,9 +357,9 @@ class LocalVoice(OpenRouterVoice):
                 message["tool_name"] = tool_names[call_id]
             messages.append(message)
         try:
-            # The complete fashion-advisor prompt includes validated tools and
-            # can take longer than a small plain-text prompt on CPU-only hosts.
-            async with httpx.AsyncClient(timeout=70, transport=self.transport) as client:
+            # Intake bypasses inference. Other requests must fit the voice
+            # service's 18-second wall-clock budget, including streamed reads.
+            async with httpx.AsyncClient(timeout=18, transport=self.transport) as client:
                 response = await client.post(
                     settings.vell_local_llm_url + "/api/chat",
                     json={
@@ -358,7 +372,7 @@ class LocalVoice(OpenRouterVoice):
                         # keeps CPU inference inside the browser turn timeout.
                         "options": {
                             "num_ctx": 8192,
-                            "num_predict": 240,
+                            "num_predict": 120,
                             "num_thread": 8,
                             "temperature": 0.4,
                         },
@@ -368,7 +382,7 @@ class LocalVoice(OpenRouterVoice):
             raise AppError(
                 504,
                 "VOICE_CHAT_TIMEOUT",
-                "Model Mira trên máy chưa trả lời kịp trong 70 giây. Hãy kiểm tra dịch vụ Ollama.",
+                "Model Mira trên máy chưa trả lời kịp trong 18 giây. Hãy kiểm tra dịch vụ Ollama.",
             ) from exc
         except httpx.HTTPError as exc:
             raise AppError(

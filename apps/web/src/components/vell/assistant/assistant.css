@@ -1,6 +1,6 @@
 .vell-assistant {
   --mira-figure-width: clamp(126px, 13vw, 220px);
-  --mira-panel-width: clamp(200px, 18vw, 306px);
+  --mira-panel-width: clamp(232px, 18vw, 260px);
   --mira-bottom: clamp(112px, 14svh, 140px);
   --mira-chat-clearance: calc(100svh - var(--mira-bottom) - 231px);
   position: absolute;
@@ -180,7 +180,7 @@
 }
 
 .mira-understood {
-  padding: 8px 12px;
+  padding: 0;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -393,13 +393,11 @@
   align-self: end;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   min-width: 0;
   max-height: min(190px, 36svh, var(--mira-chat-clearance));
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: 12px;
+  overflow: hidden;
+  padding: 0;
   border: 1px solid #eddbc450;
   border-radius: 16px;
   background: linear-gradient(145deg, #352d27fa, #221d19fa);
@@ -409,7 +407,7 @@
 }
 
 .vell-assistant[data-chat-expanded="true"] .mira-conversation {
-  gap: 10px;
+  gap: 0;
   max-height: min(520px, 62svh, var(--mira-chat-clearance));
 }
 
@@ -442,18 +440,76 @@
   max-height: min(260px, 30svh);
 }
 
+.mira-transcript {
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding-inline-end: 4px;
+}
+
+.mira-transcript p {
+  width: fit-content;
+  max-width: 94%;
+  padding: 11px 13px;
+  margin: 0 0 10px;
+  border: 1px solid #ffffff0a;
+  border-radius: 14px 14px 14px 4px;
+  background: #fff8ef09;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.mira-transcript p[data-role="user"] {
+  margin-left: auto;
+  border-radius: 14px 14px 4px 14px;
+  background: #eacda21a;
+}
+
+.mira-known-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+.mira-known-facts:empty {
+  display: none;
+}
+
+.mira-known-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #eddbc420;
+  border-radius: 7px;
+  background: #fff8ef06;
+}
+
+.mira-known-facts dt {
+  color: #e7d9ca;
+}
+
+.mira-known-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 .mira-conversation-header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 1;
   flex: none;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding-bottom: 9px;
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 12px;
   border-bottom: 1px solid #eddbc426;
   background: #332b25;
+  min-width: 0;
   font-size: 14px;
 }
 
@@ -478,8 +534,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 38px;
+  height: 38px;
   border-radius: 8px;
   background: #eacda21c;
   color: #efd0a5;
@@ -489,7 +545,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin-inline-start: auto;
+  margin-top: 3px;
   color: #e7d9ca;
   font-size: 11px;
 }
@@ -544,11 +600,190 @@
   outline-offset: 2px;
 }
 
+/* Only the conversation body scrolls; identity and actions stay in view. */
+.mira-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bfa38655 transparent;
+  padding: 12px;
+  background: #2e2722;
+}
+.vell-assistant .mira-content p {
+  color: #f2e5d5;
+}
+.mira-content > * + * {
+  margin-top: 12px;
+}
+.mira-header-identity {
+  flex: 1;
+  min-width: 0;
+}
+.mira-header-identity > strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+.mira-conversation-status {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.mira-resize {
+  border-color: transparent;
+  background: transparent;
+  color: #ddcbb5;
+}
+.mira-composer {
+  flex: none;
+  min-width: 0;
+  padding: 10px;
+  border-top: 1px solid #eddbc420;
+  background: #28221e;
+}
+.mira-message-form {
+  margin: 0 0 10px;
+}
+.vell-assistant .mira-message-form > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mira-message-form > div {
+  display: flex;
+  gap: 6px;
+}
+.vell-shell .vell-assistant .mira-composer .mira-message-form input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #eddbc430;
+  border-radius: 9px;
+  background: #ffffff06;
+  color: #fff8ef;
+  font: inherit;
+  font-size: 12px;
+}
+.vell-shell
+  .vell-assistant
+  .mira-composer
+  .mira-message-form
+  input::placeholder {
+  color: #aa9988;
+}
+.vell-assistant .mira-message-form button {
+  flex: none;
+  padding: 8px 10px;
+  border: 1px solid #eddbc430;
+  border-radius: 9px;
+  background: #ead1af12;
+  color: #f0d8b9;
+  font-size: 11px;
+  cursor: pointer;
+}
+.vell-assistant .mira-message-form button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mira-conversation .mira-turn-action {
+  min-height: 44px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+.mira-conversation .mira-end {
+  min-height: 44px;
+  border-radius: 10px;
+  color: #d7b5a4;
+  border-color: #eddbc430;
+  background: transparent;
+}
+.mira-conversation .mira-end:hover {
+  background: #c36d5b20;
+  border-color: #c5876e;
+}
+.mira-conversation .mira-voice-options {
+  margin-top: 12px;
+}
+.mira-voice-options summary {
+  padding: 10px 0 0;
+  font-size: 11px;
+  color: #cbb9a5;
+}
+.mira-voice-options label {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.mira-voice-options input[type="checkbox"] {
+  flex: none;
+  margin-top: 3px;
+  accent-color: #ecd3b3;
+}
+.mira-voice-options button {
+  border: 0;
+  background: transparent;
+  color: #e3d0b9;
+  font-size: 11px;
+}
+.mira-transcript strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #d4bb9b;
+  font-size: 10px;
+  font-weight: 600;
+}
+.vell-assistant[data-chat-expanded="false"] .mira-content,
+.vell-assistant[data-chat-expanded="false"] .mira-message-form {
+  display: none;
+}
+.vell-assistant[data-chat-expanded="false"] .mira-conversation {
+  gap: 0;
+}
+.vell-assistant[data-chat-expanded="false"] .mira-conversation-header {
+  padding: 12px;
+}
+.mira-launcher .mira-content {
+  display: none;
+}
+.mira-launcher .mira-composer {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.mira-composer .mira-voice-options {
+  position: relative;
+}
+.mira-composer .mira-voice-options[open] > div {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  max-height: min(240px, 35svh);
+  overflow: auto;
+  box-shadow: 0 8px 24px #0006;
+}
+.vell-assistant[data-chat-expanded="false"] .mira-composer .mira-voice-options {
+  display: none;
+}
+
 @media (max-width: 700px) {
   .vell-assistant {
-    --mira-figure-width: clamp(96px, 29vw, 170px);
+    --mira-figure-width: clamp(72px, 21vw, 130px);
     --mira-panel-width: min(
-      260px,
+      244px,
       calc(100vw - var(--mira-figure-width) - 30px)
     );
     --mira-bottom: 102px;
@@ -562,8 +797,8 @@
   .mira-conversation {
     max-height: min(180px, 36svh, var(--mira-chat-clearance));
     margin-bottom: 66px;
-    gap: 6px;
-    padding: 9px;
+    gap: 0;
+    padding: 0;
   }
 
   .vell-assistant[data-chat-expanded="true"] .mira-conversation {
@@ -572,6 +807,27 @@
 
   .vell-assistant-stage-speech p {
     font-size: 12px;
+  }
+  .mira-conversation-header {
+    padding: 11px 12px;
+  }
+  .mira-conversation-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .mira-composer .mira-voice-options {
+    margin-top: 8px;
+  }
+  .mira-composer .mira-voice-options summary {
+    padding-top: 5px;
+  }
+  .mira-content {
+    padding: 10px 12px;
+  }
+  .mira-transcript p {
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 9px 11px;
   }
 }
 
