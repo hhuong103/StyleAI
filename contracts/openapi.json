@@ -9655,7 +9655,7 @@
           },
           "content": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 12000,
             "minLength": 1,
             "title": "Content"
           }
