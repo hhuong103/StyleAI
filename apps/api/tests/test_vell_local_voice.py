@@ -12,7 +12,46 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError
 from app.modules.vell import voice_service
-from app.modules.vell.local_voice import LocalVoice
+from app.modules.vell.local_voice import LocalVoice, _consultation_arguments
+
+
+def test_spoken_intake_extracts_all_facts_and_preserves_them_on_correction():
+    facts = _consultation_arguments(
+        "I am female, 28 years old, 165 cm and 55 kg. I need an outfit for a party.",
+        None,
+    )
+    assert facts == {
+        "model_presentation": "FEMALE",
+        "age_group": "28",
+        "height_cm": 165,
+        "weight_kg": 55,
+        "outfit_category": "party",
+    }
+    corrected = _consultation_arguments(
+        "Actually 57 kg, and an everyday outfit please.",
+        {"fashion_preferences": facts},
+    )
+    assert corrected == {**facts, "weight_kg": 57, "outfit_category": "everyday"}
+
+
+@pytest.mark.parametrize(
+    "utterance",
+    [
+        "I am 170 cm, sorry, actually 1.65 m and 60 kg, actually 55 kg.",
+        "I am 1.70 m, actually 165 cm and 55 kg, not 60 kg.",
+        "I am 165 cm, not 170 cm, and 55 kg.",
+    ],
+)
+def test_spoken_measurement_corrections_use_latest_affirmative_value(utterance):
+    facts = _consultation_arguments(
+        utterance,
+        {
+            "fashion_preferences": {"outfit_category": "party", "age_group": "28"},
+        },
+    )
+    assert facts["height_cm"] == 165
+    assert facts["weight_kg"] == 55
+    assert facts["age_group"] == "28"
 
 
 def test_local_config_needs_no_paid_key(monkeypatch):

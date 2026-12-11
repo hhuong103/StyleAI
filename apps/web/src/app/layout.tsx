@@ -30,6 +30,22 @@ export default async function RootLayout({
             <SkipLink />
             <Navigation />
             <main id="main">
+              {process.env.STYLEAI_DEMO === "true" && (
+                <aside
+                  aria-label="Demo limitations"
+                  style={{
+                    padding: "12px 20px",
+                    background: "#f1f5df",
+                    color: "#263014",
+                    fontSize: "14px",
+                    textAlign: "center",
+                  }}
+                >
+                  {locale === "vi"
+                    ? "Bản demo miễn phí · Tắt AI tạo ảnh, thoại và upload ảnh. Lần mở đầu có thể chậm do máy chủ ngủ."
+                    : "Free demo · Image AI, voice and image uploads are disabled. The first visit may be slow while the server wakes up."}
+                </aside>
+              )}
               <RouteTransition>{children}</RouteTransition>
             </main>
             <Footer />

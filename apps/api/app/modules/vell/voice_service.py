@@ -1,5 +1,7 @@
 import asyncio
 import json
+import logging
+import re
 import threading
 import time
 import uuid
@@ -13,6 +15,8 @@ from app.modules.vell.voice_provider import OpenAIRealtimeProvider, VoiceProvide
 
 _attempts: dict[str, deque] = {}
 _lock = threading.Lock()
+logger = logging.getLogger("styleai.voice")
+CHAT_TIMEOUT_SECONDS = 18
 
 
 def uses_openrouter():
@@ -78,12 +82,26 @@ async def chat(messages, memory):
             if facts:
                 recovered.update(facts)
     saved = (memory or {}).get("fashion_preferences") or {}
-    recovered.update({key: value for key, value in saved.items() if value is not None})
+    recovered.update(
+        {
+            key: value
+            for key, value in saved.items()
+            if value is not None
+            and not (
+                key == "outfit_category"
+                and value == "all"
+                and recovered.get(key) not in (None, "all")
+            )
+        }
+    )
     memory = {**(memory or {}), "fashion_preferences": recovered}
 
     if messages and messages[-1].get("role") == "user":
         args = _consultation_arguments(str(messages[-1].get("content", "")), memory)
         if args:
+            logger.info(
+                "mira_chat route=intake category=%s", args.get("outfit_category", "unknown")
+            )
             return {
                 "role": "assistant",
                 "content": "",
@@ -95,10 +113,24 @@ async def chat(messages, memory):
                     }
                 ],
             }
+        # Greetings have no facts to extract. Sending them to the CPU LLM
+        # previously cost up to 75 seconds just to repeat the opening question.
+        if re.fullmatch(
+            r"\s*(?:hi|hello|hey|good morning|good afternoon|good evening)(?:\s+mira)?[.!?,\s]*",
+            str(messages[-1].get("content", "")),
+            re.IGNORECASE,
+        ):
+            return {
+                "role": "assistant",
+                "content": "Hi! Tell me what you'd like to wear and where you're going.",
+                "tool_calls": [],
+            }
     provider = OpenRouterVoice() if uses_cloud_chat() else get_turn_provider()
     try:
-        timeout = 75 if uses_local() and not uses_cloud_chat() else 28
-        response = await asyncio.wait_for(provider.chat(messages, memory), timeout=timeout)
+        logger.info("mira_chat route=language_model")
+        response = await asyncio.wait_for(
+            provider.chat(messages, memory), timeout=CHAT_TIMEOUT_SECONDS
+        )
         # Provider tools are proposals, never evidence of what the user said.
         # An unrecognized utterance used to let the LLM invent a category (often
         # formal), which then persisted across all subsequent age/gender turns.

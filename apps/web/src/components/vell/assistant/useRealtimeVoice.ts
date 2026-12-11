@@ -7,6 +7,7 @@ import type { AssistantState } from "./AssistantStatus";
 import { ConversationClient } from "./conversation-client";
 import { commandMessage, jobMessage } from "./command-messages";
 import { withSpokenWardrobeCategory } from "./style-brief";
+import { monitorSpeechEnd } from "./speech-end";
 import {
   executeAdvisorTool,
   type AdvisorBridge,
@@ -81,6 +82,8 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
   const [turnMode, setTurnMode] = useState(false);
   const [provider, setProvider] = useState("local");
   const [recording, setRecording] = useState(false);
+  const [autoSend, setAutoSend] = useState(false);
+  const autoSendRef = useRef(false);
   const [greeting, setGreeting] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [readyToReply, setReadyToReply] = useState(false);
@@ -203,7 +206,6 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
     setActive(true);
     setMessage("Connecting to Mira…");
     setSubtitle("");
-    setTranscript([]);
     setBrief({});
     setProductLink(null);
     setCommandReceipt("");
@@ -215,6 +217,10 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
     let sessionVoice: SpeechSynthesisVoice | null | undefined;
     let recorder: MediaRecorder | null = null;
     let recordTimer: ReturnType<typeof setTimeout> | undefined;
+    let stopSpeechMonitor: (() => void) | undefined;
+    let speechStartTimer: ReturnType<typeof setTimeout> | undefined;
+    let speechEndTimer: ReturnType<typeof setTimeout> | undefined;
+    let resolveSpeechStart: ((started: boolean) => void) | undefined;
     let closed = false;
     let ready = false;
     let userSpeaking = false;
@@ -246,6 +252,10 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
       clearTimeout(deadline);
       clearTimeout(duration);
       clearTimeout(recordTimer);
+      stopSpeechMonitor?.();
+      clearTimeout(speechStartTimer);
+      clearTimeout(speechEndTimer);
+      resolveSpeechStart?.(false);
       recordAction.current = null;
       textAction.current = null;
       if (recorder?.state === "recording") recorder.stop();
@@ -358,15 +368,30 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
       speech.rate = 0.94;
       speech.pitch = 1.02;
       speech.volume = speakerRef.current ? 1 : 0;
+      const started = new Promise<boolean>((resolve) => {
+        resolveSpeechStart = resolve;
+      });
+      const settleStart = (value: boolean) => {
+        clearTimeout(speechStartTimer);
+        resolveSpeechStart?.(value);
+        resolveSpeechStart = undefined;
+      };
       speech.onstart = () => {
         if (!current()) return;
+        settleStart(true);
         setPlaybackBlocked(false);
         setReadyToReply(false);
         setAudioPlaying(true);
         setState("SPEAKING");
+        speechEndTimer = setTimeout(() => {
+          speech.onend?.(new Event("end") as SpeechSynthesisEvent);
+          window.speechSynthesis.cancel();
+        }, 45000);
       };
       speech.onend = () => {
         if (!current()) return;
+        settleStart(true);
+        clearTimeout(speechEndTimer);
         setGreeting(false);
         utterance = null;
         setAudioPlaying(false);
@@ -376,6 +401,8 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
       };
       speech.onerror = () => {
         if (!current()) return;
+        settleStart(false);
+        clearTimeout(speechEndTimer);
         setGreeting(false);
         utterance = null;
         setAudioPlaying(false);
@@ -387,8 +414,16 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
       };
       window.speechSynthesis.cancel();
       utterance = speech;
+      speechStartTimer = setTimeout(() => {
+        // Some browsers accept speak() but never emit start/error/end.
+        // Detach callbacks before cancel so late events cannot affect fallback.
+        speech.onstart = speech.onend = speech.onerror = null;
+        window.speechSynthesis.cancel();
+        utterance = null;
+        settleStart(false);
+      }, 2500);
       window.speechSynthesis.speak(speech);
-      return true;
+      return started;
     };
     const acquireMicrophone = () =>
       navigator.mediaDevices.getUserMedia({
@@ -436,18 +471,16 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
       cut = false,
     ) => {
       if (!text.trim()) return;
-      setTranscript((rows) =>
-        [
-          ...rows.filter((row) => row.id !== id),
-          {
-            id,
-            role,
-            text: text.slice(0, 12000),
-            interrupted: cut,
-            timestamp: new Date().toISOString(),
-          },
-        ].slice(-100),
-      );
+      setTranscript((rows) => [
+        ...rows.filter((row) => row.id !== id),
+        {
+          id,
+          role,
+          text,
+          interrupted: cut,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
     };
     const flushJobNotifications = () => {
       if (
@@ -599,7 +632,8 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
         const history: RoutedMessage[] = [];
         let turnDeadline: AbortSignal | undefined;
         const endpoint = async <T>(path: string, body: unknown) => {
-          const endpointTimeout = path === "chat" ? 80000 : 35000;
+          const endpointTimeout =
+            path === "chat" ? 22000 : path === "speech" ? 10000 : 15000;
           const signals = [
             controller.signal,
             AbortSignal.timeout(endpointTimeout),
@@ -673,10 +707,10 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
         };
         let busy = false;
         let stopping = false;
-        const runTurn = async (input: Blob | string) => {
+        const runTurn = async (input: Blob[] | string) => {
           busy = true;
           setReadyToReply(false);
-          turnDeadline = AbortSignal.timeout(105000);
+          turnDeadline = AbortSignal.timeout(45000);
           setState("THINKING");
           setMessage("Mira is transcribing…");
           try {
@@ -685,42 +719,58 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
               text = input.trim();
               if (!text || text.length > 2000)
                 throw new Error("Enter a message of up to 2000 characters.");
+              saveTurn(crypto.randomUUID(), "user", text);
             } else {
-              const blob = input;
-              if (!blob.size || blob.size > 1_450_000)
-                throw new Error(
-                  "The recording is empty or too large. Try a shorter sentence.",
+              const recognized: string[] = [];
+              for (const blob of input) {
+                turnDeadline = AbortSignal.timeout(45000);
+                if (!blob.size || blob.size > 1_450_000)
+                  throw new Error(
+                    "The recording is empty or too large. Try a shorter sentence.",
+                  );
+                const encoded = await new Promise<string>((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = () =>
+                    resolve(String(reader.result).split(",")[1]);
+                  reader.onerror = () =>
+                    reject(new Error("The recording could not be read."));
+                  reader.readAsDataURL(blob);
+                });
+                if (!current()) return;
+                const transcription = await endpoint<{ text: string }>(
+                  "transcribe",
+                  {
+                    data: encoded,
+                    format: mime.startsWith("audio/webm") ? "webm" : "m4a",
+                    conversation_id: memory?.memory?.session_id,
+                  },
                 );
-              const encoded = await new Promise<string>((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () =>
-                  resolve(String(reader.result).split(",")[1]);
-                reader.onerror = () =>
-                  reject(new Error("The recording could not be read."));
-                reader.readAsDataURL(blob);
-              });
-              if (!current()) return;
-              const transcription = await endpoint<{ text: string }>(
-                "transcribe",
-                {
-                  data: encoded,
-                  format: mime.startsWith("audio/webm") ? "webm" : "m4a",
-                  conversation_id: memory?.memory?.session_id,
-                },
-              );
-              text = transcription.text;
+                const segment = transcription.text;
+                if (segment.trim()) {
+                  saveTurn(crypto.randomUUID(), "user", segment);
+                  recognized.push(segment);
+                } else {
+                  saveTurn(
+                    crypto.randomUUID(),
+                    "user",
+                    "[Speech could not be transcribed. Please repeat this part.]",
+                  );
+                }
+              }
+              text = recognized.join("\n");
             }
             if (!current()) return;
             if (!text)
               throw new Error(
                 "Mira could not hear you clearly. Please try again.",
               );
-            saveTurn(crypto.randomUUID(), "user", text);
             setSubtitle(text);
             const messages: RoutedMessage[] = [
               ...history.slice(-10),
               { role: "user", content: text },
             ];
+            // Keep customer evidence even if inference or tool execution fails.
+            history.push({ role: "user", content: text });
             let reply = "";
             let followUpQuestion = "";
             setMessage("Mira is preparing your recommendation…");
@@ -767,6 +817,15 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
                   styleBrief = execution.brief;
                   setBrief(styleBrief);
                   const result = execution.result;
+                  // The validated wardrobe result already contains the exact
+                  // reply. Avoid a second model round-trip to paraphrase it.
+                  if (
+                    name === "consult_wardrobe" &&
+                    result.status === "recommended" &&
+                    typeof result.recommendation_text === "string" &&
+                    result.recommendation_text.trim()
+                  )
+                    followUpQuestion = result.recommendation_text.trim();
                   output =
                     result.status === "recommended" &&
                     typeof result.recommendation_text === "string"
@@ -839,11 +898,7 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
               throw new Error(
                 "Mira could not complete the response. Try a more specific request.",
               );
-            history.push(
-              { role: "user", content: text },
-              { role: "assistant", content: reply },
-            );
-            history.splice(0, Math.max(0, history.length - 10));
+            history.push({ role: "assistant", content: reply });
             saveTurn(crypto.randomUUID(), "assistant", reply);
             setSubtitle(reply);
             setMessage("Mira is preparing the voice response…");
@@ -908,38 +963,67 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
                   "The microphone was disconnected. Please restart the conversation.",
                 );
             });
-            const next = new MediaRecorder(input, { mimeType: mime });
-            const chunks: Blob[] = [];
-            recorder = next;
-            next.ondataavailable = (event) => {
-              if (event.data.size) chunks.push(event.data);
+            const recordings: Blob[] = [];
+            const startSegment = () => {
+              const next = new MediaRecorder(input, { mimeType: mime });
+              const chunks: Blob[] = [];
+              recorder = next;
+              next.ondataavailable = (event) => {
+                if (event.data.size) chunks.push(event.data);
+              };
+              next.onerror = () =>
+                fail("Recording failed. Check your microphone.");
+              next.onstop = () => {
+                clearTimeout(recordTimer);
+                if (!current()) return;
+                recordings.push(new Blob(chunks, { type: mime }));
+                if (!stopping) {
+                  // Keep the microphone stream open across bounded STT segments.
+                  startSegment();
+                  return;
+                }
+                stopping = false;
+                stopSpeechMonitor?.();
+                stopSpeechMonitor = undefined;
+                if (!current()) return;
+                input.getTracks().forEach((track) => {
+                  track.onended = null;
+                  track.stop();
+                });
+                stream = null;
+                setRecording(false);
+                setMicrophone(false);
+                void runTurn(recordings);
+              };
+              next.start();
+              recordTimer = setTimeout(() => {
+                if (next.state === "recording") next.stop();
+              }, 20000);
             };
-            next.onerror = () =>
-              fail("Recording failed. Check your microphone.");
-            next.onstop = () => {
-              stopping = false;
-              clearTimeout(recordTimer);
-              if (!current()) return;
-              input.getTracks().forEach((track) => {
-                track.onended = null;
-                track.stop();
-              });
-              stream = null;
-              setRecording(false);
-              setMicrophone(false);
-              void runTurn(new Blob(chunks, { type: mime }));
-            };
-            next.start();
+            startSegment();
             setPlaybackBlocked(false);
             setRecording(true);
             setMicrophone(true);
             setState("LISTENING");
             setMessage(
-              "Recording. Select Send message when you finish speaking.",
+              autoSendRef.current
+                ? "Listening… Automatically sends after 5 seconds of silence. Select Send message to finish sooner."
+                : "Listening… Take pauses freely. Select Send message when you have finished your whole message.",
             );
-            recordTimer = setTimeout(() => {
-              if (next.state === "recording") next.stop();
-            }, 20000);
+            if (autoSendRef.current)
+              try {
+                stopSpeechMonitor = monitorSpeechEnd(input, () => {
+                  if (current() && recorder?.state === "recording") {
+                    stopping = true;
+                    recorder.stop();
+                  }
+                });
+              } catch {
+                // Recording and manual send remain available without Web Audio.
+                setMessage(
+                  "Recording. Select Send message when you finish speaking.",
+                );
+              }
           } catch (error) {
             fail(
               error instanceof DOMException && error.name === "NotAllowedError"
@@ -1375,6 +1459,11 @@ export function useRealtimeVoice(bridge?: AdvisorBridge) {
     turnMode,
     provider,
     recording,
+    autoSend,
+    setAutoSend: (enabled: boolean) => {
+      autoSendRef.current = enabled;
+      setAutoSend(enabled);
+    },
     recordTurn: () => recordAction.current?.(),
     sendText: (text: string) => textAction.current?.(text),
     end,

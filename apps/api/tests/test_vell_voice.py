@@ -89,7 +89,7 @@ def test_ollama_receives_saved_conversation_facts_on_followup():
     )
 
 
-@pytest.mark.parametrize("saved", [{}, {"outfit_category": None}])
+@pytest.mark.parametrize("saved", [{}, {"outfit_category": None}, {"outfit_category": "all"}])
 def test_intake_recovers_first_utterance_when_memory_is_missing(saved):
     messages = [
         {"role": "user", "content": "could you suggest me an outfit for a party"},
@@ -99,7 +99,7 @@ def test_intake_recovers_first_utterance_when_memory_is_missing(saved):
     result = asyncio.run(voice_service.chat(messages, {"fashion_preferences": saved}))
     args = json.loads(result["tool_calls"][0]["function"]["arguments"])
     assert args == {"outfit_category": "party"}
-    assert saved in ({}, {"outfit_category": None})
+    assert saved in ({}, {"outfit_category": None}, {"outfit_category": "all"})
 
 
 def test_history_does_not_override_saved_correction_or_invent_assistant_facts():
@@ -153,6 +153,8 @@ def test_cloud_cannot_replace_validated_question_with_repeated_occasion(monkeypa
     "utterance",
     [
         "could you suggest me an outfit for a party",
+        "could you suggest me an outfit for a small party",
+        "Could you suggest me outfit for a small party?",
         "Could you suggest a casual outfit for a party?",
         "I need formal clothes for a birthday party",
     ],
@@ -160,6 +162,13 @@ def test_cloud_cannot_replace_validated_question_with_repeated_occasion(monkeypa
 def test_party_request_asks_only_missing_gender(utterance, monkeypatch):
     from app.modules.vell import wardrobe
     from app.modules.vell.conversation_schemas import FashionPreferences
+
+    monkeypatch.setattr(
+        voice_service, "get_turn_provider", lambda: pytest.fail("Intake must not call an LLM")
+    )
+    monkeypatch.setattr(
+        voice_service, "OpenRouterVoice", lambda: pytest.fail("Intake must not call a cloud LLM")
+    )
 
     response = asyncio.run(voice_service.chat([{"role": "user", "content": utterance}], {}))
     args = json.loads(response["tool_calls"][0]["function"]["arguments"])
@@ -171,6 +180,49 @@ def test_party_request_asks_only_missing_gender(utterance, monkeypatch):
     )
     assert result["next_question"] == "Should I match outfits for male or female?"
     assert row.fashion_preferences["outfit_category"] == "party"
+
+
+def test_explicit_ambiguous_correction_is_not_replaced_by_old_party():
+    result = asyncio.run(
+        voice_service.chat(
+            [
+                {"role": "user", "content": "An outfit for a small party"},
+                {"role": "user", "content": "Actually formal or everyday"},
+                {"role": "user", "content": "female"},
+            ],
+            {"fashion_preferences": {"outfit_category": "all"}},
+        )
+    )
+    assert json.loads(result["tool_calls"][0]["function"]["arguments"])["outfit_category"] == "all"
+
+
+@pytest.mark.parametrize("text", ["Hello Mira", "Hi!", "Good morning Mira."])
+def test_greeting_never_waits_for_cpu_model(text, monkeypatch):
+    monkeypatch.setattr(
+        voice_service, "get_turn_provider", lambda: pytest.fail("No inference for greetings")
+    )
+    result = asyncio.run(voice_service.chat([{"role": "user", "content": text}], None))
+    assert result["content"].startswith("Hi!")
+    assert result["tool_calls"] == []
+
+
+def test_slow_provider_is_cancelled_within_voice_budget(monkeypatch):
+    cancelled = []
+
+    class SlowProvider:
+        async def chat(self, *args):
+            try:
+                await asyncio.sleep(10)
+            finally:
+                cancelled.append(True)
+
+    monkeypatch.setattr(voice_service, "uses_cloud_chat", lambda: False)
+    monkeypatch.setattr(voice_service, "get_turn_provider", SlowProvider)
+    monkeypatch.setattr(voice_service, "CHAT_TIMEOUT_SECONDS", 0.01)
+    with pytest.raises(AppError) as error:
+        asyncio.run(voice_service.chat([{"role": "user", "content": "Explain fabric care"}], None))
+    assert error.value.code == "VOICE_CHAT_TIMEOUT"
+    assert cancelled == [True]
 
 
 def test_followups_keep_occasion_and_extract_multiple_facts():
@@ -667,7 +719,7 @@ def test_local_chat_timeout_returns_a_clear_api_error(monkeypatch):
 
     monkeypatch.setattr(voice_service, "get_turn_provider", Slow)
     with pytest.raises(AppError) as error:
-        asyncio.run(voice_service.chat([{"role": "user", "content": "Hi"}], None))
+        asyncio.run(voice_service.chat([{"role": "user", "content": "Explain fabric care"}], None))
     assert error.value.code == "VOICE_CHAT_TIMEOUT"
 
 

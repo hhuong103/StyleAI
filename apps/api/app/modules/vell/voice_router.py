@@ -95,7 +95,7 @@ class ToolCall(BaseModel):
 
 class UserTurn(BaseModel):
     role: Literal["user"]
-    content: str = Field(min_length=1, max_length=2000)
+    content: str = Field(min_length=1, max_length=12000)
 
 
 class AssistantTurn(BaseModel):

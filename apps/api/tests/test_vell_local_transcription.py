@@ -49,6 +49,19 @@ def test_busy_does_not_queue_unbounded_work():
     assert error.value.code == "VOICE_STT_BUSY"
 
 
+def test_full_transcript_keeps_non_fashion_sentences_and_long_output(monkeypatch):
+    text = (
+        "Hello, I had a long day. I am talking about something unrelated. " * 60
+    ) + "I need an outfit for a small party."
+
+    class Model:
+        def transcribe(self, *args, **kwargs):
+            return iter([SimpleNamespace(text=text)]), None
+
+    monkeypatch.setattr(stt, "_model", Model())
+    assert stt.transcribe(wav(), "wav")["text"] == text
+
+
 def test_model_failure_releases_gate(monkeypatch):
     def unavailable():
         raise RuntimeError("private download error")
