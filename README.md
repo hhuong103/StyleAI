@@ -112,6 +112,7 @@ docs/runbooks/             cách chạy, import, release/backup/restore
 - [Chạy local, build và test](docs/runbooks/local-development.md)
 - [Import catalog thực tế](docs/runbooks/catalog-import.md)
 - [Deployment, backup và restore](docs/runbooks/deployment-and-restore.md)
+- [Bản demo cloud miễn phí và giới hạn](docs/runbooks/free-cloud-demo.md)
 - [Báo cáo kiểm thử và giới hạn](docs/runbooks/verification.md)
 - [OpenAPI thực tế](contracts/openapi.json) · [Shared generated types](packages/api-client/schema.d.ts)
 

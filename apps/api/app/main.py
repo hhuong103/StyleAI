@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException
 
 from app.core.config import settings
+from app.core.demo import check_demo_request
 from app.core.errors import AppError, error_response
 from app.db.models import uid
 from app.db.session import engine
@@ -62,6 +63,8 @@ async def security_and_logging(request: Request, call_next):
     request.state.request_id = uid()
     started = time.monotonic()
     try:
+        if settings.demo_mode:
+            check_demo_request(request.method, request.url.path)
         if request.url.path.startswith("/api/") and request.method not in {
             "GET",
             "HEAD",
