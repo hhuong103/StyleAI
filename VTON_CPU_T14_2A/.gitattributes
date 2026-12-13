@@ -1,0 +1,5 @@
+# Preserve exact SHA-256 hashes from manifest.json on Windows checkouts.
+T13_2_integrated_exact_optimization.py -text
+T14_2_portable_cpu.py -text
+requirements.txt -text
+replay/** -text

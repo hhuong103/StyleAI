@@ -21,21 +21,6 @@ function selected(page: Page, name: string) {
   });
 }
 
-async function openAI(page: Page) {
-  await page.route("**/api/v1/vell/live-try-on/status", (route) =>
-    route.fulfill({
-      json: { data: { configured: false, maxSessionSeconds: 120 } },
-    }),
-  );
-  // Camera preview is available without a configured paid provider.
-  await page.goto("/try-on");
-  await page
-    .getByRole("button", { name: `Try on ${first}`, exact: true })
-    .click();
-  await page.getByRole("button", { name: "Live AI", exact: true }).click();
-  return page.getByRole("region", { name: "Live AI fitting room" });
-}
-
 test("showroom keyboard selection, details, department restoration and layout", async ({
   page,
 }) => {
@@ -58,7 +43,7 @@ test("showroom keyboard selection, details, department restoration and layout", 
     "src",
     "/images/try-on/hanging/sage-overshirt.png",
   );
-  await expect(details).toContainText("AI");
+  await expect(details).toContainText("camera");
   await expect(
     details.getByRole("button", { name: "Try On Now", exact: true }),
   ).toBeVisible();
@@ -119,7 +104,7 @@ test("drag snaps once without opening details and center opens details", async (
   ).toBeVisible();
 });
 
-test("camera preview is opt-in, mode changes stop media, and no token is requested", async ({
+test("Try On Now starts the selected coat once and closing releases media", async ({
   page,
 }) => {
   let tokenRequests = 0;
@@ -140,32 +125,46 @@ test("camera preview is opt-in, mode changes stop media, and no token is request
           const canvas = document.createElement("canvas");
           canvas.width = 640;
           canvas.height = 480;
+          canvas.getContext("2d")!.fillRect(0, 0, 640, 480);
           state.testStream = canvas.captureStream(1);
           return state.testStream;
         },
       },
     });
   });
-  const room = await openAI(page);
-  await expect(room).toBeVisible();
-  expect(
-    await page.evaluate(
+  await page.route("http://127.0.0.1:8765/**", (route) =>
+    route.fulfill({
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Expose-Headers": "X-VTON-Rendered",
+        "X-VTON-Rendered": "true",
+      },
+      contentType: "image/jpeg",
+      body: route.request().postDataBuffer() ?? Buffer.alloc(0),
+    }),
+  );
+  await page.goto("/try-on");
+  await page
+    .getByRole("button", { name: "Women’s Clothing", exact: true })
+    .click();
+  await selected(page, "Camel Belted Trench").click();
+  const calls = () =>
+    page.evaluate(
       () => (window as unknown as { cameraCalls: number }).cameraCalls,
-    ),
-  ).toBe(0);
-  await room.getByRole("button", { name: "Open camera", exact: true }).click();
-  await expect(
-    room.getByRole("button", { name: "Stop and turn off camera" }),
-  ).toBeVisible();
-  await expect(
-    room.getByRole("button", { name: "Start Live AI" }),
-  ).toBeDisabled();
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { cameraCalls: number }).cameraCalls,
-    ),
-  ).toBe(1);
-  await page.getByRole("button", { name: "Free demo", exact: true }).click();
+    );
+  expect(await calls()).toBe(0);
+  const frame = page.waitForRequest(
+    (r) =>
+      r.method() === "POST" && r.url().endsWith("/frame/hanging-camel-trench"),
+  );
+  await page.getByRole("button", { name: "Try On Now" }).click();
+  await frame;
+  const room = page.getByRole("region", { name: "Thử áo trực tiếp" });
+  await expect(room.getByRole("status")).toContainText("Đang thử áo");
+  expect(await calls()).toBe(1);
+  await page.getByRole("button", { name: "Tắt camera" }).click();
   await expect(room).toHaveCount(0);
   await expect
     .poll(() =>
@@ -179,81 +178,59 @@ test("camera preview is opt-in, mode changes stop media, and no token is request
   expect(tokenRequests).toBe(0);
 });
 
-test("hanging garments without verified AR assets offer photo mode without requesting camera", async ({
+test("camera permission denial offers retry without a mode picker", async ({
   page,
 }) => {
-  let cameraCalls = 0;
-  await page.exposeFunction("recordCamera", () => cameraCalls++);
-  await page.addInitScript(() => {
+  await page.addInitScript(() =>
     Object.defineProperty(navigator, "mediaDevices", {
-      configurable: true,
       value: {
         getUserMedia: async () => {
-          await (
-            window as unknown as { recordCamera: () => Promise<void> }
-          ).recordCamera();
           throw new DOMException("Denied", "NotAllowedError");
         },
       },
-    });
-  });
-  await page.goto("/try-on");
-  await page
-    .getByRole("button", { name: `Try on ${first}`, exact: true })
-    .click();
-  await page.getByRole("button", { name: "Local camera", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
-    "Choose AI Photo mode",
+    }),
   );
-  await expect(
-    page.getByRole("region", { name: "Body-tracked fitting preview" }),
-  ).toHaveCount(0);
-  expect(cameraCalls).toBe(0);
+  await page.goto("/try-on");
+  await page.getByRole("button", { name: `Try on ${first}` }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "cho phép",
+  );
+  await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
+  await expect(page.getByLabel("Try-on modes")).toHaveCount(0);
 });
 
-test("fitting room dataset loading, server error, retry and broken image fallback", async ({
+test("legacy studio link opens the store and supports CPU try-on with extension attributes", async ({
   page,
 }) => {
-  let release!: () => void;
-  const pending = new Promise<void>((resolve) => {
-    release = resolve;
+  const warnings: string[] = [];
+  page.on("console", (message) => {
+    if (/hydrated|hydration/i.test(message.text()))
+      warnings.push(message.text());
   });
-  let fail = true;
-  await page.route("**/images/ar-dataset/v1/manifest.json", async (route) => {
-    if (fail) {
-      await pending;
-      await route.fulfill({ status: 503, json: { error: "Unavailable" } });
-    } else await route.continue();
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.body) return;
+      observer.disconnect();
+      document.documentElement.classList.add("trancy-vi");
+      document.documentElement.dataset.beInstalled = "true";
+      document.body.setAttribute("data-liner-extension-version", "7.18.66");
+      document.body.setAttribute("data-gr-ext-installed", "");
+    });
+    observer.observe(document, { childList: true, subtree: true });
   });
-  await page.route("**/images/ar-dataset/v1/tshirt.png", (route) =>
-    route.fulfill({ status: 404, body: "missing" }),
-  );
   await page.goto("/try-on?view=studio");
-  const studio = page.getByRole("dialog", {
-    name: "The Fitting Room",
-    exact: true,
-  });
-  await expect(studio.getByRole("status")).toHaveText("Loading AR garments…");
-  release();
-  await expect(studio.getByRole("alert")).toContainText(
-    "couldn’t load the AR dataset",
+  await expect(selected(page, first)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveClass(/trancy-vi/);
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-liner-extension-version",
+    "7.18.66",
   );
-  fail = false;
-  await studio
-    .getByRole("button", { name: "Retry dataset", exact: true })
-    .click();
+  await page.getByRole("button", { name: `Try on ${first}` }).click();
   await expect(
-    studio.getByRole("heading", { name: "Ivory Cotton Tee", exact: true }),
+    page.getByRole("region", { name: "Thử áo trực tiếp" }),
   ).toBeVisible();
-  await expect(
-    studio.getByRole("button", {
-      name: "Select Ivory Cotton Tee",
-      exact: true,
-    }),
-  ).toContainText("Image unavailable");
-  await expect(
-    studio.getByRole("button", { name: "Next garment" }),
-  ).toBeEnabled();
+  expect(warnings).toEqual([]);
 });
 
 test("legacy route, reduced motion and collection wraparound", async ({
@@ -380,11 +357,10 @@ test("closing during camera permission stops a late stream", async ({
       },
     });
   });
-  const room = await openAI(page);
-  await room.getByRole("button", { name: "Open camera", exact: true }).click();
-  await expect(
-    room.getByRole("button", { name: "Opening camera…", exact: true }),
-  ).toBeDisabled();
+  await page.goto("/try-on");
+  await page.getByRole("button", { name: `Try on ${first}` }).click();
+  const room = page.getByRole("region", { name: "Thử áo trực tiếp" });
+  await expect(room.getByRole("status")).toContainText("Đang mở camera");
   await page.getByRole("button", { name: "Close panel", exact: true }).click();
   await page.evaluate(() =>
     (window as unknown as { releaseCamera: () => void }).releaseCamera(),

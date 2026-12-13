@@ -9,20 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import { ArrowLeft, ArrowRight, Camera, X } from "lucide-react";
-import { FittingRoom } from "@/components/try-on/fitting-room";
-import { FreeFittingPreview } from "@/components/try-on/free-fitting-preview";
-import { PhotoFittingPreview } from "@/components/try-on/photo-fitting-preview";
-import { LiveAIFittingPreview } from "@/components/try-on/live-ai-fitting-preview";
-import { SnapFittingPreview } from "@/components/try-on/snap-fitting-preview";
-import { LiveFittingPreview } from "@/components/try-on/live-fitting-preview";
-import { selectForTryOn } from "@/lib/clothing-rack";
+import { CPUFittingPreview } from "@/components/try-on/cpu-fitting-preview";
 import { clothing, womensJackets } from "./rack-collection";
 import styles from "./virtual-store.module.css";
 
 const sections = ["Store", "Clothing", "Women", "Bags", "Shoes"] as const;
 type Section = (typeof sections)[number];
-type Panel = "product" | "info" | "studio" | "try" | "accessory" | null;
-type Mode = "free" | "photo" | "ai" | "local" | "snap";
+type Panel = "product" | "info" | "try" | "accessory" | null;
 
 function Brand({ small = false }: { small?: boolean }) {
   return (
@@ -112,11 +105,7 @@ function Shelf({
   );
 }
 
-export function VirtualStore({
-  initialStudio = false,
-}: {
-  initialStudio?: boolean;
-}) {
+export function VirtualStore() {
   const [section, setSection] = useState<Section>("Clothing");
   const [selections, setSelections] = useState({ Clothing: 0, Women: 0 });
   const collection = section === "Women" ? "Women" : "Clothing";
@@ -129,8 +118,7 @@ export function VirtualStore({
         typeof value === "function" ? value(previous[collection]) : value,
     }));
   }
-  const [panel, setPanel] = useState<Panel>(initialStudio ? "studio" : null);
-  const [mode, setMode] = useState<Mode>("free");
+  const [panel, setPanel] = useState<Panel>(null);
   const [shift, setShift] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
   const [direction, setDirection] = useState(1);
@@ -142,7 +130,6 @@ export function VirtualStore({
   const suppressClick = useRef(false);
   const rack = useRef<HTMLDivElement>(null);
   const product = garments[selected];
-  const selection = selectForTryOn(product);
   const close = () => setPanel(null);
   const step = (delta: number) =>
     setSelected((index) => (index + delta + garments.length) % garments.length);
@@ -448,21 +435,18 @@ export function VirtualStore({
           title={
             panel === "product" || panel === "try"
               ? product.name
-              : panel === "studio"
-                ? "The Fitting Room"
-                : panel === "accessory"
-                  ? `${accessory.kind} · ${accessory.index + 1}`
-                  : "TALUS · Virtual Store"
+              : panel === "accessory"
+                ? `${accessory.kind} · ${accessory.index + 1}`
+                : "TALUS · Virtual Store"
           }
           close={close}
-          wide={panel === "studio" || panel === "try"}
+          wide={panel === "try"}
         >
           {panel === "info" && (
             <div className={styles.info}>
               <p>
                 Drag the clothing rack or use the ← → keys to explore. Select a
-                garment to view its details and try it on using a photo or
-                camera.
+                garment to view its details and try it on with your camera.
               </p>
               <p>
                 Use the departments below to explore the showroom. Bags and
@@ -506,60 +490,12 @@ export function VirtualStore({
               </button>
             </div>
           )}
-          {panel === "studio" && (
-            <div className={styles.studio}>
-              <FittingRoom />
-            </div>
-          )}
           {panel === "try" && (
-            <div className={styles.tryPanel}>
-              <nav className="ai-mode-picker" aria-label="Try-on modes">
-                {(
-                  [
-                    ["free", "Free demo"],
-                    ["photo", "AI Photo"],
-                    ["ai", "Live AI"],
-                    ["local", "Local camera"],
-                    ["snap", "Snap 3D"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    aria-pressed={mode === value}
-                    onClick={() => setMode(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </nav>
-              {mode === "free" ? (
-                <FreeFittingPreview product={product} onClose={close} />
-              ) : mode === "photo" ? (
-                <PhotoFittingPreview product={product} onClose={close} />
-              ) : mode === "ai" ? (
-                <LiveAIFittingPreview
-                  garments={garments}
-                  selectedId={product.id}
-                  onSelect={(id) => {
-                    const index = garments.findIndex((item) => item.id === id);
-                    if (index >= 0) setSelected(index);
-                  }}
-                  onClose={close}
-                />
-              ) : mode === "snap" ? (
-                <SnapFittingPreview onClose={close} />
-              ) : !selection ? (
-                <p role="status">
-                  Choose AI Photo mode to try this garment in your own photo.
-                </p>
-              ) : (
-                <LiveFittingPreview
-                  outfit={selection ? { top: selection } : {}}
-                  onRemove={() => {}}
-                  onClose={close}
-                />
-              )}
-            </div>
+            <CPUFittingPreview
+              key={product.id}
+              garment={product.id}
+              onClose={close}
+            />
           )}
         </Dialog>
       )}

@@ -15,6 +15,45 @@ from app.modules.vell import voice_service
 from app.modules.vell.local_voice import LocalVoice, _consultation_arguments
 
 
+@pytest.mark.parametrize(
+    "utterance",
+    ["Hi Mira, I'm Phil.", "Hi Mira. I’m Phil!", "My name is Phil", "I'm Phil"],
+)
+def test_introduction_replies_without_language_model(monkeypatch, utterance):
+    def unexpected_provider():
+        pytest.fail("A simple introduction must not invoke the language model")
+
+    monkeypatch.setattr(voice_service, "get_turn_provider", unexpected_provider)
+    monkeypatch.setattr(voice_service, "uses_cloud_chat", lambda: False)
+    reply = asyncio.run(voice_service.chat([{"role": "user", "content": utterance}], None))
+    assert reply["content"] == "Nice to meet you, Phil! What occasion are you dressing for?"
+    assert reply["tool_calls"] == []
+
+
+def test_introduction_with_occasion_still_extracts_styling_facts():
+    reply = asyncio.run(
+        voice_service.chat(
+            [{"role": "user", "content": "Hi Mira, I'm Phil. I need an outfit for a party."}],
+            None,
+        )
+    )
+    call = reply["tool_calls"][0]["function"]
+    assert call["name"] == "consult_wardrobe"
+    assert json.loads(call["arguments"])["outfit_category"] == "party"
+
+
+@pytest.mark.parametrize("utterance", ["I'm looking for advice", "I'm ready", "I'm not Phil"])
+def test_non_introduction_still_reaches_provider(monkeypatch, utterance):
+    class Provider:
+        async def chat(self, messages, memory):
+            return {"role": "assistant", "content": "How can I help?", "tool_calls": []}
+
+    monkeypatch.setattr(voice_service, "uses_cloud_chat", lambda: False)
+    monkeypatch.setattr(voice_service, "get_turn_provider", Provider)
+    reply = asyncio.run(voice_service.chat([{"role": "user", "content": utterance}], None))
+    assert reply["content"] == "How can I help?"
+
+
 def test_spoken_intake_extracts_all_facts_and_preserves_them_on_correction():
     facts = _consultation_arguments(
         "I am female, 28 years old, 165 cm and 55 kg. I need an outfit for a party.",

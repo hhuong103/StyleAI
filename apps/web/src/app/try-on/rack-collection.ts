@@ -20,8 +20,7 @@ function collection(
     availableSizes: [],
     tryOnEnabled: false,
     source: "GENERATED",
-    description:
-      "An AI-generated garment preview. Select Try On to see it in your own photo.",
+    description: "Select Try On to preview this garment with your camera.",
   }));
 }
 

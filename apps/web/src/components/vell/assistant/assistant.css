@@ -636,6 +636,7 @@
   color: #ddcbb5;
 }
 .mira-composer {
+  position: relative;
   flex: none;
   min-width: 0;
   padding: 10px;
@@ -763,12 +764,13 @@
   background: none;
 }
 .mira-composer .mira-voice-options {
-  position: relative;
+  position: static;
 }
 .mira-composer .mira-voice-options[open] > div {
   position: absolute;
   z-index: 4;
-  bottom: calc(100% + 10px);
+  /* Anchor above the composer so options never cover its call controls. */
+  bottom: 100%;
   left: 0;
   right: 0;
   max-height: min(240px, 35svh);

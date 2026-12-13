@@ -1,0 +1,44 @@
+.preview {
+  text-align: center;
+  font:
+    15px/1.45 Arial,
+    sans-serif;
+}
+.frame {
+  position: relative;
+  background: #171f1f;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.frame video,
+.frame canvas {
+  width: 100%;
+  height: clamp(180px, 88svh - 225px, 550px);
+  object-fit: contain;
+  transform: scaleX(-1);
+  background: #171f1f;
+  vertical-align: middle;
+}
+.frame canvas {
+  position: absolute;
+  inset: 0;
+}
+.frame [hidden] {
+  display: none;
+}
+.preview p {
+  margin: 12px 0;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.actions button {
+  border: none;
+  border-radius: 30px;
+  background: #19372c;
+  color: white;
+  padding: 12px 24px;
+  cursor: pointer;
+}

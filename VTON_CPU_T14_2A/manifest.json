@@ -1,0 +1,24 @@
+{
+  "revision": "T14-2A",
+  "source_environment": {
+    "python": "3.13.18",
+    "platform": "linux",
+    "mediapipe": "1.3.0",
+    "opencv": "4.14.0",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "pillow": "13.0.0"
+  },
+  "files": {
+    "T14_2_portable_cpu.py": "b68c45867443f07d6573ac612464e8cc0852e14d6ef10863f100937159fe6373",
+    "T13_2_integrated_exact_optimization.py": "cd37f82fe0c025ed434dc7e18bdba90306e645bc70621819ba9999de1c3eb7a2",
+    "requirements.txt": "a9fceca2709f910cde3ddb2370b8540b3ffeff5d2496f926dcfa1f5a4b394190",
+    "replay/T09A_RGB_Capture_Pilot.py": "db510aa477b706407edace3cf16afe406ae8dfed43922ef21648871989bea393",
+    "replay/models/selfie_multiclass_256x256.tflite": "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0",
+    "replay/models/pose_landmarker_lite.task": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+    "replay/output/garment_texture.png": "07a475bc2663937f9b32b93bd260dabe6ce78b3a5f28595d3057cb1faafe56b6",
+    "replay/output/frame34_refined_mesh.npz": "83cbfc336e1512a59ba73e9e59135d2cd15846d5c92b91f3b782f425188085c8",
+    "replay/output/frame34_pose_landmarks.npz": "4fb4a1ef00be53add3ddc6cf90a4769953606479a76388fb52becbd0263e6643"
+  },
+  "note": "Windows package compatibility is unverified; use a fresh Python environment. No input videos or camera images are included."
+}

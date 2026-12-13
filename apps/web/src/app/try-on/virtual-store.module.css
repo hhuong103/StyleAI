@@ -666,7 +666,7 @@
   backdrop-filter: blur(9px);
 }
 .wideDialog {
-  width: min(1180px, calc(100% - 28px));
+  width: min(820px, calc(100% - 28px));
 }
 .dialogHeader {
   display: flex;
@@ -719,17 +719,6 @@
 }
 .info a {
   text-decoration: underline;
-}
-.studio :global(.fitting-room) {
-  min-height: 0;
-  padding: 20px;
-  background: transparent;
-}
-.tryPanel :global(.ai-mode-picker) {
-  margin-top: 0;
-}
-.tryPanel :global(.ai-fitting) {
-  padding: 20px;
 }
 @keyframes enterRoom {
   from {
@@ -957,9 +946,6 @@
   }
   .dialogHeader h2 {
     font-size: 17px;
-  }
-  .studio :global(.fitting-room) {
-    padding: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

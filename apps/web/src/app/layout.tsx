@@ -23,8 +23,9 @@ export default async function RootLayout({
 }) {
   const locale = normalizeLocale((await cookies()).get(LOCALE_COOKIE)?.value);
   return (
-    <html lang={locale}>
-      <body>
+    // Browser extensions add attributes to both elements before React hydrates.
+    <html lang={locale} suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <LocaleProvider initialLocale={locale}>
           <Providers>
             <SkipLink />

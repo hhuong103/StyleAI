@@ -113,8 +113,41 @@ async def chat(messages, memory):
                     }
                 ],
             }
-        # Greetings have no facts to extract. Sending them to the CPU LLM
+        # Greetings have no styling facts to extract. Sending them to the CPU LLM
         # previously cost up to 75 seconds just to repeat the opening question.
+        introduction = re.fullmatch(
+            r"\s*(?:(?:hi|hello|hey)(?:\s+mira)?[.!?,\s]+)?"
+            r"(?:my name is|this is|i am|i['’]m)\s+"
+            r"(?P<name>[A-Za-z][A-Za-z'’-]{0,29}(?:\s+[A-Za-z][A-Za-z'’-]{0,29})?)"
+            r"[.!?,\s]*",
+            str(messages[-1].get("content", "")),
+            re.IGNORECASE,
+        )
+        # Do not swallow short requests or descriptions as a person's name.
+        if introduction and not set(introduction["name"].lower().split()) & {
+            "looking",
+            "wearing",
+            "going",
+            "ready",
+            "not",
+            "a",
+            "an",
+            "the",
+            "hungry",
+            "tired",
+            "here",
+            "back",
+            "interested",
+            "trying",
+            "wondering",
+        }:
+            return {
+                "role": "assistant",
+                "content": (
+                    f"Nice to meet you, {introduction['name']}! What occasion are you dressing for?"
+                ),
+                "tool_calls": [],
+            }
         if re.fullmatch(
             r"\s*(?:hi|hello|hey|good morning|good afternoon|good evening)(?:\s+mira)?[.!?,\s]*",
             str(messages[-1].get("content", "")),
@@ -166,7 +199,7 @@ async def chat(messages, memory):
         raise AppError(
             504,
             "VOICE_CHAT_TIMEOUT",
-            "Mira chưa trả lời kịp. Hãy gửi lại một yêu cầu ngắn hơn.",
+            "Dịch vụ AI của Mira đang phản hồi chậm. Vui lòng thử lại sau giây lát.",
         ) from exc
 
 
