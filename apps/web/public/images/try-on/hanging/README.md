@@ -1,5 +1,21 @@
 # Hanging garment collection
 
+## Bright women's collection
+
+Four additional cutouts are used only by the Women's Clothing collection on
+`/try-on`. Generated with the built-in image generation tool.
+
+- `mint-tweed-jacket.png` — mint tweed cropped jacket with ivory trim and pearl buttons.
+- `butter-yellow-blazer.png` — butter yellow tailored blazer with long sleeves.
+- `peach-maxi-dress.png` — peach pink maxi dress with a square neckline and long puffed sleeves.
+- `sky-blue-maxi-dress.png` — sky blue maxi shirt dress with long sleeves.
+
+The shared generation prompt requested one front-facing photorealistic garment
+on one wooden hanger, portrait 2:3 framing, the complete garment visible, a
+transparent background, youthful fashion colors and natural fabric detail.
+Each asset used its corresponding subject description above. These generated
+reference images are not calibrated retail garment scans.
+
 Created with the built-in `image_gen` tool for `/try-on` only. Each transparent
 PNG includes the garment and its physical wooden hanger in one image, so the
 collar occludes the wooden shoulders naturally. No separate hanger is overlaid.

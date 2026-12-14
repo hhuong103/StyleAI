@@ -1,5 +1,19 @@
 # VTON CPU webcam trên Windows
 
+## Website chạy bằng Docker Desktop
+
+Chạy từ thư mục gốc sau khi bật Docker Desktop. Lệnh này dựng lại giao diện từ mã hiện tại, mở web qua proxy và khởi động VTON nếu chưa chạy.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-vton-cpu.ps1 -WithWeb
+```
+
+Mở đúng địa chỉ mà lệnh in ra và giữ terminal chạy nếu dịch vụ vừa khởi động. Cổng web lấy từ `WEB_PORT` trong `.env`. Website Docker khởi động lại độc lập với dịch vụ Python trên Windows. Sau khi khởi động lại máy, chạy lại lệnh trên. Nếu gặp trang Free Demo, kiểm tra lại địa chỉ và tải lại trang sau khi dựng web.
+
+Kiểm tra áo Rose Bouclé bằng camera mô phỏng trên cổng cấu hình trong `.env` với `node --env-file=.env scripts/benchmark-vton-web.cjs --rose`.
+
+## Website chạy bằng Next.js bên ngoài Docker
+
 Từ thư mục gốc, chạy dịch vụ CPU trong terminal riêng:
 
 ```powershell
@@ -21,7 +35,7 @@ Nút Tắt camera, dấu × hoặc phím Esc sẽ dừng camera và hủy yêu c
 
 ## Phạm vi
 
-- Mỗi yêu cầu POST /frame/hanging-<id> chọn ảnh tương ứng trong apps/web/public/images/try-on/hanging. Dịch vụ cắt móc treo theo độ rộng và căn ảnh trên lưới tham chiếu của bundle. Đây là mô phỏng 2D, chiều dài áo và tay áo chỉ là ước lượng. GET /health liệt kê mã áo hỗ trợ.
+- Mỗi yêu cầu POST /frame/hanging-<id> chọn ảnh tương ứng trong apps/web/public/images/try-on/hanging. Dịch vụ tách thân và hai tay áo, căn theo vai, hông, khuỷu tay và cổ tay. Mô phỏng 2D dùng ảnh mặt trước nên góc nghiêng lớn, quay lưng, che khớp hoặc quần trùng màu áo có thể cho kết quả sai. GET /health liệt kê mã áo hỗ trợ. POST /frame giữ nguyên mẫu tham chiếu.
 - Model khởi tạo một lần; trình duyệt gửi tuần tự JPEG tối đa 512 px đến `127.0.0.1:8765`, không tạo hàng đợi frame trên frontend. Đây là cầu nối HTTP cho website, không phải benchmark OpenCV không JPEG của script gốc.
 - Chỉ xử lý trên máy đang mở trình duyệt. Không gửi webcam đến dịch vụ AI ngoài. Không lưu ảnh webcam trong bridge.
 - Chỉ cho phép origin localhost/127.0.0.1 cổng 3000 và 3002 mặc định. Có thể chạy `web_server.py --origin <origin>` để chỉ định origin khác. Chưa triển khai tích hợp này lên website cloud.
@@ -33,10 +47,13 @@ Chạy `node scripts/benchmark-vton-web.cjs` từ thư mục gốc khi website v
 
 Trình duyệt chỉ gửi hình mới khi tab đang hiển thị và yêu cầu trước đã xong. Cạnh dài giảm dần từ 512 xuống 448 rồi 384 px sau mỗi 4 lần ghép liên tiếp trên 140 ms. Sau 12 lần dưới 75 ms, độ phân giải tăng một mức. Sau 3 lần không ghép được, hệ thống trở lại 512 px để nhận diện lại. Độ chi tiết có thể giảm khi máy bận.
 
-MediaPipe theo dõi toàn khung hình. Máy chủ dùng lại các điểm tư thế để ghép áo trong vùng phân đoạn có thêm viền 16 px. Mỗi máy chủ dùng một bộ theo dõi và phù hợp cho một phiên camera. Yêu cầu đồng thời khi bộ xử lý bận nhận HTTP 429, trình duyệt đợi 100 ms rồi lấy hình mới. Với `Accept: image/jpeg`, HTTP 204 báo không ghép được áo và trình duyệt hiển thị video gốc.
+MediaPipe theo dõi toàn khung hình. Máy chủ phân đoạn vùng chứa thân và cánh tay. Bộ lọc chuyển động dùng `X-Vton-Session` và mã áo để đặt lại khi đổi phiên hoặc đổi áo. Mỗi máy chủ dùng một bộ theo dõi và phù hợp cho một phiên camera. Yêu cầu đồng thời khi bộ xử lý bận nhận HTTP 429, trình duyệt đợi 100 ms rồi lấy hình mới. Với `Accept: image/jpeg`, HTTP 204 báo không ghép được áo và trình duyệt hiển thị video gốc.
+
+Chỉ số cạnh nút Tắt camera đếm số ảnh ghép được vẽ mỗi giây và độ trễ trung vị từ lúc lấy hình đến khi vẽ. Mỗi lần đo kéo dài ít nhất 1,5 giây và tính cả thời gian chờ giữa các ảnh.
 
 ```powershell
 .local/vton-cpu/Scripts/python.exe -m pip check
+.local/vton-cpu/Scripts/python.exe VTON_CPU_T14_2A/test_articulated.py
 .local/vton-cpu/Scripts/python.exe VTON_CPU_T14_2A/T14_2_portable_cpu.py --check
 .local/vton-cpu/Scripts/python.exe VTON_CPU_T14_2A/T14_2_portable_cpu.py --self-test
 Invoke-RestMethod http://127.0.0.1:8765/health

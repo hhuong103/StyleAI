@@ -69,15 +69,50 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
         },
       });
     });
-    await p.goto("http://127.0.0.1:3000/try-on");
-    await p.getByRole("button", { name: "Try on Summit Down Puffer" }).click();
+    const port = Number(process.env.WEB_PORT || 3000);
+    const rose = process.argv.includes("--rose");
+    const id = rose ? "rose-boucle" : "navy-puffer";
+    const endpoint = `http://127.0.0.1:8765/frame/hanging-${id}`;
+    let rendered = false;
+    p.on("response", (response) => {
+      if (
+        response.url() === endpoint &&
+        response.headers()["x-vton-rendered"] === "true"
+      )
+        rendered = true;
+    });
+    await p.goto(`http://127.0.0.1:${port}/try-on`);
+    if (rose) {
+      await p
+        .getByRole("button", { name: "Women’s Clothing", exact: true })
+        .click();
+      await p
+        .getByRole("button", { name: "Select Rose Bouclé Jacket" })
+        .click();
+      await p
+        .getByRole("button", { name: "Try on Rose Bouclé Jacket" })
+        .click();
+    } else {
+      await p
+        .getByRole("button", { name: "Try on Summit Down Puffer" })
+        .click();
+    }
+    if (await p.getByText("AI try-on with a cloud GPU").count())
+      throw new Error(
+        "Outdated web build: Free Demo opened instead of the camera.",
+      );
+    await p
+      .getByRole("region", { name: "Thử áo trực tiếp" })
+      .waitFor({ timeout: 6000 });
     await p.waitForFunction(
       () =>
         window.metrics.frames.length >= 25 || window.metrics.cpu.length >= 40,
       null,
       { timeout: 35000 },
     );
+    if (!rendered) throw new Error(`No rendered frame for ${id}`);
     console.log(
+      id,
       await p.evaluate(() => {
         const { frames, cpu, widths } = window.metrics;
         const f = frames.slice(5);
@@ -95,6 +130,7 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
         };
       }),
     );
+    await p.getByRole("button", { name: "Tắt camera" }).click();
   } finally {
     await browser.close();
   }

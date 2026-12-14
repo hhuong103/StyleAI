@@ -476,6 +476,44 @@
   padding-left: 14px;
   padding-right: 14px;
 }
+.catalogButton {
+  position: absolute;
+  right: clamp(12px, 3cqw, 36px);
+  padding: 9px 14px;
+  border: 1px solid #bdc9c4;
+  border-radius: 24px;
+  background: #f6f8f6;
+  color: #23312d;
+  font-size: 13px;
+}
+.catalogGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.catalogGrid button {
+  display: grid;
+  grid-template-rows: 128px 1fr;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 8px;
+  border: 1px solid #d4dcd8;
+  border-radius: 12px;
+  background: #f8faf9;
+  color: inherit;
+}
+.catalogGrid button:hover {
+  border-color: #667f76;
+}
+.catalogGrid img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .headerNote {
   position: absolute;
   left: 76px;

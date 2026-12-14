@@ -15,7 +15,7 @@ import styles from "./virtual-store.module.css";
 
 const sections = ["Store", "Clothing", "Women", "Bags", "Shoes"] as const;
 type Section = (typeof sections)[number];
-type Panel = "product" | "info" | "try" | "accessory" | null;
+type Panel = "product" | "info" | "try" | "accessory" | "womenCatalog" | null;
 
 function Brand({ small = false }: { small?: boolean }) {
   return (
@@ -274,6 +274,14 @@ export function VirtualStore() {
           </Link>
           <Brand small />
           <span className={styles.headerNote}>VIRTUAL SHOWROOM</span>
+          {section === "Women" && (
+            <button
+              className={styles.catalogButton}
+              onClick={() => setPanel("womenCatalog")}
+            >
+              View all {womensJackets.length}
+            </button>
+          )}
         </header>
         <div
           key={
@@ -437,11 +445,30 @@ export function VirtualStore() {
               ? product.name
               : panel === "accessory"
                 ? `${accessory.kind} · ${accessory.index + 1}`
-                : "TALUS · Virtual Store"
+                : panel === "womenCatalog"
+                  ? "Women’s Clothing"
+                  : "TALUS · Virtual Store"
           }
           close={close}
-          wide={panel === "try"}
+          wide={panel === "try" || panel === "womenCatalog"}
         >
+          {panel === "womenCatalog" && (
+            <ul className={styles.catalogGrid}>
+              {womensJackets.map((garment, index) => (
+                <li key={garment.id}>
+                  <button
+                    onClick={() => {
+                      setSelected(index);
+                      setPanel("product");
+                    }}
+                  >
+                    <img src={garment.frontImage!} alt="" loading="lazy" />
+                    <span>{garment.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {panel === "info" && (
             <div className={styles.info}>
               <p>

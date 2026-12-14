@@ -18,6 +18,7 @@ export function CPUFittingPreview({
   const [error, setError] = useState("");
   const [status, setStatus] = useState("Đang mở camera…");
   const [rendered, setRendered] = useState(false);
+  const [metrics, setMetrics] = useState("");
 
   useEffect(() => {
     const player = video.current!;
@@ -74,6 +75,19 @@ export function CPUFittingPreview({
       const input = document.createElement("canvas");
       const context = input.getContext("2d")!;
       const draw = canvas.getContext("2d")!;
+      const session = crypto.randomUUID();
+      let since = performance.now();
+      const latencies: number[] = [];
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          since = performance.now();
+          latencies.length = 0;
+          setMetrics("");
+          setRendered(false);
+        },
+        { signal },
+      );
       // Keep one request in flight. Track new video frames without queuing copies.
       let version = 0;
       function trackFrame() {
@@ -118,7 +132,7 @@ export function CPUFittingPreview({
             bridge + "/frame/" + encodeURIComponent(garment),
             {
               method: "POST",
-              headers: { Accept: "image/jpeg" },
+              headers: { Accept: "image/jpeg", "X-Vton-Session": session },
               body: jpeg,
               signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
             },
@@ -145,6 +159,20 @@ export function CPUFittingPreview({
                 canvas.height = bitmap.height;
               }
               draw.drawImage(bitmap, 0, 0);
+              const now = performance.now();
+              if (start >= since && !document.hidden) {
+                latencies.push(now - start);
+                if (now - since >= 1500) {
+                  const fps = (1000 * latencies.length) / (now - since);
+                  latencies.sort((a, b) => a - b);
+                  const median = latencies[Math.floor(latencies.length / 2)];
+                  setMetrics(
+                    `${fps.toFixed(1)} FPS · ${Math.round(median)} ms`,
+                  );
+                  latencies.length = 0;
+                  since = now;
+                }
+              }
             }
             bitmap.close();
             if (signal.aborted) return;
@@ -167,7 +195,7 @@ export function CPUFittingPreview({
           setStatus(
             ready
               ? "Đang thử áo · Kích thước chỉ mang tính minh họa"
-              : "Đứng chính diện, để vai, hông và hai tay trong khung hình.",
+              : "Giữ vai, hông và hai tay trong khung hình.",
           );
         }
       } catch {
@@ -188,10 +216,16 @@ export function CPUFittingPreview({
       </div>
       {error ? <p role="alert">{error}</p> : <p role="status">{status}</p>}
       <div className={styles.actions}>
+        {rendered && metrics && (
+          <small title="Số khung hình đã ghép mỗi giây và độ trễ trung vị">
+            {metrics}
+          </small>
+        )}
         {error && (
           <button
             onClick={() => {
               setError("");
+              setMetrics("");
               setStatus("Đang mở camera…");
               setAttempt((i) => i + 1);
             }}

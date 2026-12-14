@@ -136,7 +136,7 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
     route.fulfill({
       headers: {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
         "Access-Control-Expose-Headers": "X-VTON-Rendered",
         "X-VTON-Rendered": "true",

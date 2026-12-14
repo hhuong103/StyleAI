@@ -12,15 +12,18 @@ from threading import Lock
 import cv2
 import numpy as np
 import T14_2_portable_cpu as portable
+from articulated import DEBUG_MODES as CROP_MODES
+from articulated import TRACE_MODES, Motion, render_garment, split_garment
 from live_frame import live_frame
 from PIL import Image
 
 RACK = Path(__file__).resolve().parents[1] / "apps/web/public/images/try-on/hanging"
+DEBUG_MODES = CROP_MODES + TRACE_MODES
 
 
 def rack_assets(path, assets):
-    """Fit a transparent showroom garment to the reference mesh at runtime."""
-    reference, src, triangles, grid, pose = assets
+    """Prepare the body panel and two sleeves once per showroom garment."""
+    reference = assets[0]
     with Image.open(path) as image:
         rgba = np.asarray(image.convert("RGBA"))
     visible = rgba[:, :, 3] > 128
@@ -47,7 +50,7 @@ def rack_assets(path, assets):
         -1,
     )
     tex[:, :, :3] *= tex[:, :, 3:4]
-    target = grid.copy()
+
     # Preserve the longer silhouette of coats below the shoulder line.
     length = {
         "camel-trench": 1.4,
@@ -55,19 +58,27 @@ def rack_assets(path, assets):
         "cream-blazer": 1.1,
         "rose-boucle": 0.9,
         "lilac-puffer": 0.9,
+        "ivory-wool-coat": 1.6,
+        "teal-tweed-jacket": 0.95,
+        "burgundy-maxi-dress": 2.5,
+        "emerald-long-dress": 2.5,
+        "mint-tweed-jacket": 0.95,
+        "butter-yellow-blazer": 1.1,
+        "peach-maxi-dress": 2.5,
+        "sky-blue-maxi-dress": 2.5,
     }.get(path.stem, 1.0)
-    target[2:] = grid[1] + (grid[2:] - grid[1]) * length
-    return tex, src, triangles, target, pose
+    return split_garment(tex, path.stem, length)
 
 
-def serve(port, origins):
+def serve(port, origins, debug_mode=None):
     def callback(renderer, detector, segmenter, mp, assets, save, max_side):
         frame_id = 0
         timestamp = 0
         busy = Lock()
+        motion = Motion()
         garments = {"hanging-" + p.stem: p for p in RACK.glob("*.png")}
 
-        @lru_cache(maxsize=12)
+        @lru_cache(maxsize=20)
         def load_garment(key):
             return rack_assets(garments[key], assets)
 
@@ -103,7 +114,8 @@ def serve(port, origins):
                     b"",
                     extra={
                         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                        "Access-Control-Allow-Headers": "Content-Type",
+                        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session",
+                        "Access-Control-Max-Age": "600",
                         "Access-Control-Allow-Private-Network": "true",
                     },
                 )
@@ -117,6 +129,8 @@ def serve(port, origins):
                         {
                             "ready": True,
                             "engine": "T13-2 CPU",
+                            "rack_renderer": "articulated",
+                            "debug": debug_mode,
                             "garments": sorted(garments),
                         }
                     ).encode(),
@@ -150,11 +164,13 @@ def serve(port, origins):
                     finally:
                         busy.release()
                     headers = {
-                        "Access-Control-Expose-Headers": "X-VTON-Rendered, X-VTON-Reason, X-VTON-Ms",
+                        "Access-Control-Expose-Headers": "X-VTON-Rendered, X-VTON-Reason, X-VTON-Ms, X-VTON-Frame-Id",
                         "X-VTON-Rendered": str(row["rendered"]).lower(),
                         "X-VTON-Reason": row["reason"],
                         "X-VTON-Ms": round(row["compute_ms"]),
                     }
+                    if "frame_id" in row:
+                        headers["X-VTON-Frame-Id"] = row["frame_id"]
                     # The browser already has the original video.
                     if (
                         not row["rendered"]
@@ -186,12 +202,26 @@ def serve(port, origins):
                     raise ValueError("Invalid JPEG")
                 timestamp = max(timestamp + 1, time.monotonic_ns() // 1_000_000)
                 try:
+                    if self.path != "/frame":
+                        return render_garment(
+                            renderer,
+                            detector,
+                            segmenter,
+                            mp,
+                            load_garment(key),
+                            bgr,
+                            timestamp,
+                            max_side,
+                            motion,
+                            (key, self.headers.get("X-Vton-Session", "")[:64]),
+                            debug_mode,
+                        )
                     return live_frame(
                         renderer,
                         detector,
                         segmenter,
                         mp,
-                        assets if self.path == "/frame" else load_garment(key),
+                        assets,
                         bgr,
                         frame_id,
                         timestamp,
@@ -222,6 +252,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--origin", action="append", default=[])
+    parser.add_argument(
+        "--debug",
+        choices=DEBUG_MODES,
+        help="Show one diagnostic instead of the fitted image",
+    )
     args = parser.parse_args()
     serve(
         args.port,
@@ -234,4 +269,5 @@ if __name__ == "__main__":
                 "http://127.0.0.1:3002",
             ]
         ),
+        args.debug,
     )
