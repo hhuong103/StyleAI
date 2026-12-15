@@ -136,9 +136,14 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
     route.fulfill({
       headers: {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session",
+        "Access-Control-Allow-Headers":
+          "Content-Type, X-Vton-Session, X-Vton-Frame-Id, X-Vton-Capture",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Expose-Headers": "X-VTON-Rendered",
+        "Access-Control-Expose-Headers": "*",
+        "X-Vton-Session": route.request().headers()["x-vton-session"] ?? "",
+        "X-Vton-Frame-Id": route.request().headers()["x-vton-frame-id"] ?? "",
+        "X-Vton-Capture": route.request().headers()["x-vton-capture"] ?? "",
+        "X-Vton-Garment": "hanging-camel-trench",
         "X-VTON-Rendered": "true",
       },
       contentType: "image/jpeg",

@@ -8,6 +8,34 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
   const browser = await chromium.launch();
   try {
     const p = await browser.newPage();
+    const frozen = process.argv.includes("--frozen");
+    const verify = process.argv.includes("--verify");
+    let requests = 0;
+    if (frozen) {
+      const file = require("node:path").resolve(
+        ".local/qa1c/verified/A/10/composite.png",
+      );
+      await p.route("http://127.0.0.1:8765/frame/**", (route) => {
+        const h = route.request().headers();
+        const id = ++requests;
+        return route.fulfill({
+          path: file,
+          contentType: "image/png",
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers": "*",
+            "X-VTON-Rendered": "true",
+            "X-Vton-Session": h["x-vton-session"],
+            "X-Vton-Frame-Id": String(verify && id === 3 ? 1 : id),
+            "X-Vton-Capture": h["x-vton-capture"] || "0",
+            "X-Vton-Garment":
+              verify && id === 5
+                ? "wrong"
+                : route.request().url().split("/").pop(),
+          },
+        });
+      });
+    }
     await p.addInitScript(() => {
       const times = (window.metrics = {
         frames: [],
@@ -71,7 +99,12 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
     });
     const port = Number(process.env.WEB_PORT || 3000);
     const rose = process.argv.includes("--rose");
-    const id = rose ? "rose-boucle" : "navy-puffer";
+    const emerald = process.argv.includes("--emerald");
+    const id = emerald
+      ? "emerald-long-dress"
+      : rose
+        ? "rose-boucle"
+        : "navy-puffer";
     const endpoint = `http://127.0.0.1:8765/frame/hanging-${id}`;
     let rendered = false;
     p.on("response", (response) => {
@@ -81,17 +114,45 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
       )
         rendered = true;
     });
+    if (frozen)
+      await p.addInitScript(() => {
+        const draw = CanvasRenderingContext2D.prototype.drawImage;
+        let reference;
+        window.samples = [];
+        CanvasRenderingContext2D.prototype.drawImage = function (
+          source,
+          ...args
+        ) {
+          const result = draw.call(this, source, ...args);
+          if (source instanceof ImageBitmap) {
+            const c = this.canvas;
+            const a = this.getImageData(0, 0, c.width, c.height).data;
+            reference ??= a;
+            const style = getComputedStyle(c);
+            window.samples.push([
+              a.every((v, i) => v === reference[i]),
+              c.hidden ? "hidden" : style.transform,
+              style.animationName,
+              c.dataset.frameId,
+            ]);
+          }
+          return result;
+        };
+      });
     await p.goto(`http://127.0.0.1:${port}/try-on`);
-    if (rose) {
+    if (rose || emerald) {
       await p
         .getByRole("button", { name: "Women’s Clothing", exact: true })
         .click();
-      await p
-        .getByRole("button", { name: "Select Rose Bouclé Jacket" })
-        .click();
-      await p
-        .getByRole("button", { name: "Try on Rose Bouclé Jacket" })
-        .click();
+      const name = emerald ? "Emerald Long Dress" : "Rose Bouclé Jacket";
+      const tryOn = p.getByRole("button", { name: "Try on " + name });
+      if (emerald) {
+        for (let i = 0; i < 14 && !(await tryOn.count()); i++)
+          await p.getByRole("button", { name: "Previous garment" }).click();
+      } else {
+        await p.getByRole("button", { name: "Select " + name }).click();
+      }
+      await tryOn.click();
     } else {
       await p
         .getByRole("button", { name: "Try on Summit Down Puffer" })
@@ -110,6 +171,27 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
       null,
       { timeout: 35000 },
     );
+    if (frozen) {
+      const samples = await p.evaluate(() => window.samples);
+      console.log({
+        requests,
+        frames: samples.length,
+        first: samples[0],
+        last: samples.at(-1),
+      });
+      if (
+        !samples.some(([, t]) => t !== "hidden") ||
+        !samples.every(
+          ([same, t, a, n], i) =>
+            same &&
+            (t === "hidden" || t === "matrix(-1, 0, 0, 1, 0, 0)") &&
+            a === "none" &&
+            (!verify || Number(n) === i + 1 + Number(i >= 2) + Number(i >= 3)),
+        )
+      )
+        throw Error("Canvas or ordering changed");
+      return;
+    }
     if (!rendered) throw new Error(`No rendered frame for ${id}`);
     console.log(
       id,

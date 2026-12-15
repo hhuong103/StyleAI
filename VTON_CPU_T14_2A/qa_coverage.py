@@ -66,7 +66,9 @@ def fixture(case):
     return pose, vis, depth, conf, rgb
 
 
-def replay(engine, case, garment, fid):
+def replay(
+    engine, case, garment, fid, *, motion=None, session="fixture", allow_reject=False
+):
     pose, vis, depth, conf, rgb = fixture(case)
     if case == "clipped":
         pose, vis, depth, conf, rgb = fixture(90)
@@ -103,15 +105,16 @@ def replay(engine, case, garment, fid):
         rgb,
         fid,
         512,
-        engine.Motion(),
-        "fixture",
+        motion if motion is not None else engine.Motion(),
+        session,
     )
     if engine is articulated:
         out, row = engine.render_garment(*args, diagnostics=debug)
         assert debug["frame_id"] == row["frame_id"] == fid
     else:
         out, row = engine.render_garment(*args)
-    assert row["rendered"], row
+    if not allow_reject:
+        assert row["rendered"], row
     return out, debug
 
 

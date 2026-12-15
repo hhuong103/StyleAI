@@ -18,9 +18,9 @@ def verify(renderer, detector, segmenter, mp, assets, save, side):
     statuses = Counter()
     original = articulated.dress
 
-    def inspect(*args):
+    def inspect(*args, **kwargs):
         debug = {}
-        out = original(*args[:-1], debug)
+        out = original(*args[:-1], debug, **kwargs)
         if out is not None:
             assert not np.any(debug["alpha"][debug["protection"]])
             for reports in debug["reports"].values():

@@ -8,7 +8,13 @@ Chạy từ thư mục gốc sau khi bật Docker Desktop. Lệnh này dựng l�
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-vton-cpu.ps1 -WithWeb
 ```
 
-Mở đúng địa chỉ mà lệnh in ra và giữ terminal chạy nếu dịch vụ vừa khởi động. Cổng web lấy từ `WEB_PORT` trong `.env`. Website Docker khởi động lại độc lập với dịch vụ Python trên Windows. Sau khi khởi động lại máy, chạy lại lệnh trên. Nếu gặp trang Free Demo, kiểm tra lại địa chỉ và tải lại trang sau khi dựng web.
+Mở địa chỉ mà lệnh in ra. Khi VTON báo sẵn sàng, có thể đóng terminal. Cổng web lấy từ `WEB_PORT` trong `.env`. Docker và dịch vụ Python trên Windows khởi động độc lập. Nếu web đã chạy sau khi khởi động lại máy, mở dịch vụ thử đồ từ thư mục gốc rồi bấm **Thử lại**.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-vton-cpu.ps1 -Background
+```
+
+Kiểm tra Emerald Long Dress bằng camera mô phỏng với `node --env-file=.env scripts/benchmark-vton-web.cjs --emerald`. Khi dịch vụ không khởi động được, xem `.local/vton-8765.err`.
 
 Kiểm tra áo Rose Bouclé bằng camera mô phỏng trên cổng cấu hình trong `.env` với `node --env-file=.env scripts/benchmark-vton-web.cjs --rose`.
 

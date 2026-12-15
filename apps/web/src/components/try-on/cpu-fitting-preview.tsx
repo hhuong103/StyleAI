@@ -75,12 +75,15 @@ export function CPUFittingPreview({
       const input = document.createElement("canvas");
       const context = input.getContext("2d")!;
       const draw = canvas.getContext("2d")!;
-      const session = crypto.randomUUID();
+      let session = crypto.randomUUID();
+      let sequence = 0;
+      let displayed = 0;
       let since = performance.now();
       const latencies: number[] = [];
       document.addEventListener(
         "visibilitychange",
         () => {
+          session = crypto.randomUUID();
           since = performance.now();
           latencies.length = 0;
           setMetrics("");
@@ -112,6 +115,11 @@ export function CPUFittingPreview({
           }
           last = current;
           const start = performance.now();
+          const capture = String(Math.floor(start));
+          const frame = ++sequence;
+          const owner = session;
+          const stale = () =>
+            signal.aborted || owner !== session || document.hidden;
           const scale = Math.min(
             1,
             side / Math.max(player.videoWidth, player.videoHeight),
@@ -127,16 +135,26 @@ export function CPUFittingPreview({
             input.toBlob(resolve, "image/jpeg", 0.85),
           );
           if (signal.aborted) return;
+          if (stale()) continue;
           if (!jpeg) return fail("Không đọc được hình ảnh từ camera.");
           const response = await fetch(
             bridge + "/frame/" + encodeURIComponent(garment),
             {
               method: "POST",
-              headers: { Accept: "image/jpeg", "X-Vton-Session": session },
+              headers: {
+                Accept: "image/jpeg",
+                "X-Vton-Session": owner,
+                "X-Vton-Frame-Id": String(frame),
+                "X-Vton-Capture": capture,
+              },
               body: jpeg,
               signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
             },
           );
+          if (stale() || response.status === 409) {
+            await response.body?.cancel();
+            continue;
+          }
           if (response.status === 429) {
             setRendered(false);
             setStatus("Đang chờ bộ xử lý thử áo…");
@@ -146,32 +164,49 @@ export function CPUFittingPreview({
           if (response.status === 404)
             return fail("Chưa có dữ liệu thử cho áo này.");
           if (!response.ok) return fail("Không xử lý được hình ảnh thử áo.");
+          if (!response.headers.has("X-Vton-Capture"))
+            return fail("Hãy khởi động lại dịch vụ thử áo với phiên bản mới.");
+          if (
+            frame <= displayed ||
+            response.headers.get("X-Vton-Frame-Id") !== String(frame) ||
+            response.headers.get("X-Vton-Session") !== owner ||
+            response.headers.get("X-Vton-Garment") !== garment ||
+            response.headers.get("X-Vton-Capture") !== capture
+          ) {
+            await response.body?.cancel();
+            continue;
+          }
           const ready = response.headers.get("X-VTON-Rendered") === "true";
           if (signal.aborted) return;
           if (ready) {
             const bitmap = await createImageBitmap(await response.blob());
-            if (!signal.aborted) {
-              if (
-                canvas.width !== bitmap.width ||
-                canvas.height !== bitmap.height
-              ) {
-                canvas.width = bitmap.width;
-                canvas.height = bitmap.height;
-              }
-              draw.drawImage(bitmap, 0, 0);
-              const now = performance.now();
-              if (start >= since && !document.hidden) {
-                latencies.push(now - start);
-                if (now - since >= 1500) {
-                  const fps = (1000 * latencies.length) / (now - since);
-                  latencies.sort((a, b) => a - b);
-                  const median = latencies[Math.floor(latencies.length / 2)];
-                  setMetrics(
-                    `${fps.toFixed(1)} FPS · ${Math.round(median)} ms`,
-                  );
-                  latencies.length = 0;
-                  since = now;
-                }
+            if (stale()) {
+              bitmap.close();
+              continue;
+            }
+            if (
+              canvas.width !== bitmap.width ||
+              canvas.height !== bitmap.height
+            ) {
+              canvas.width = bitmap.width;
+              canvas.height = bitmap.height;
+            }
+            displayed = frame;
+            canvas.dataset.frameId = String(frame);
+            canvas.dataset.sessionId = owner;
+            canvas.dataset.garmentId = garment;
+            canvas.dataset.captureMs = capture;
+            draw.drawImage(bitmap, 0, 0);
+            const now = performance.now();
+            if (start >= since && !document.hidden) {
+              latencies.push(now - start);
+              if (now - since >= 1500) {
+                const fps = (1000 * latencies.length) / (now - since);
+                latencies.sort((a, b) => a - b);
+                const median = latencies[Math.floor(latencies.length / 2)];
+                setMetrics(`${fps.toFixed(1)} FPS · ${Math.round(median)} ms`);
+                latencies.length = 0;
+                since = now;
               }
             }
             bitmap.close();

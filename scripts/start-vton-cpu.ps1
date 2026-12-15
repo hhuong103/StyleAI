@@ -1,4 +1,4 @@
-param([int]$Port = 8765, [string]$Python = '', [switch]$Install, [switch]$WithWeb)
+param([int]$Port = 8765, [string]$Python = '', [switch]$Install, [switch]$WithWeb, [switch]$Background)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if ($WithWeb) {
@@ -15,7 +15,13 @@ if ($WithWeb) {
     } finally {
         Pop-Location
     }
-    $health = try { Invoke-RestMethod "http://127.0.0.1:$Port/health" -TimeoutSec 3 } catch { $null }
+    $Background = $true
+}
+function Get-VtonHealth {
+    try { Invoke-RestMethod "http://127.0.0.1:$Port/health" -TimeoutSec 3 } catch { $null }
+}
+if ($Background) {
+    $health = Get-VtonHealth
     if ($health.ready -and $health.rack_renderer -eq 'articulated') {
         Write-Host 'VTON CPU is already running.'
         return
@@ -37,5 +43,21 @@ if (-not (Test-Path -LiteralPath $vtonPython)) {
 if ($Install) {
     & $vtonPython -m pip install -r (Join-Path $projectRoot 'VTON_CPU_T14_2A/requirements.txt')
     if ($LASTEXITCODE -ne 0) { throw 'Cannot install VTON dependencies.' }
+}
+if ($Background) {
+    $log = Join-Path $projectRoot ".local/vton-$Port"
+    $server = Start-Process -FilePath $vtonPython -WorkingDirectory $projectRoot -WindowStyle Hidden `
+        -ArgumentList 'VTON_CPU_T14_2A/web_server.py','--port',$Port -PassThru `
+        -RedirectStandardError "$log.err" -RedirectStandardOutput "$log.out"
+    $deadline = (Get-Date).AddSeconds(60)
+    while (!$server.HasExited -and (Get-Date) -lt $deadline) {
+        $health = Get-VtonHealth
+        if ($health.ready -and $health.rack_renderer -eq 'articulated') {
+            Write-Host "VTON CPU ready on port $Port (PID $($server.Id))."
+            return
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "VTON CPU did not become ready. Check $log.err"
 }
 & $vtonPython (Join-Path $projectRoot 'VTON_CPU_T14_2A/web_server.py') --port $Port

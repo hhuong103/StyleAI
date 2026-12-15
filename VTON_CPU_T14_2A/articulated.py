@@ -1,5 +1,6 @@
 """Articulated showroom garments. Coordinates are in the current camera frame."""
 
+import hashlib
 import time
 from dataclasses import dataclass
 
@@ -16,9 +17,14 @@ class Garment:
     short: bool = False
     anchors: tuple = ()
     cuff_at_wrist: bool = False
+    mode: str = "replacement"
+    forearm_fraction: float = 1.0
+    fit: str = "regular"
 
 
-def split_garment(texture, name, length, *, short=None):
+def split_garment(
+    texture, name, length, *, short=None, mode=None, forearm_fraction=1.0, fit="regular"
+):
     """Sample opaque fabric inside the torso and sleeves, excluding hanger gaps."""
     h, w = texture.shape[:2]
     alpha = texture[:, :, 3]
@@ -86,31 +92,127 @@ def split_garment(texture, name, length, *, short=None):
         np.broadcast_to(y[:, None], x.shape).copy(),
         cv2.INTER_LINEAR,
     )
+    if mode is None:
+        mode = "layering" if length < 1 else "replacement"
+    if (
+        mode not in ("layering", "replacement")
+        or fit not in ("regular", "oversize")
+        or not 0 < forearm_fraction <= 1
+    ):
+        raise ValueError("Invalid garment coverage profile")
     return Garment(
-        body, tuple(sleeves), length, short, tuple(anchors), cuff_at_wrist=not short
+        body,
+        tuple(sleeves),
+        length,
+        short,
+        tuple(anchors),
+        not short,
+        mode,
+        forearm_fraction,
+        fit,
     )
+
+
+@dataclass
+class SleeveState:
+    status: str = "VALID"
+    mode: str = "none"
+
+    def select(self, strips, short, report):
+        complete = len(strips) == (1 if short else 2)
+        if not complete:
+            self.status = "UNCERTAIN" if self.status == "VALID" else "LOST"
+        elif self.status == "LOST":
+            self.status = "RECOVERING"
+            # Confirm a recovered forearm twice. Never revive rejected geometry.
+            if not short:
+                strips = strips[:1]
+                report.append(("recovering_forearm", 0.0))
+        else:
+            self.status = "VALID"
+        self.mode = (
+            ("short" if short else "long")
+            if len(strips) == (1 if short else 2)
+            else ("upper_only" if strips else "rejected")
+        )
+        return strips
 
 
 class Motion:
     """Smooth subpixel noise, following larger motions without a long moving average."""
 
-    def __init__(self):
+    def __init__(
+        self, *, enabled=True, min_cutoff=0.35, beta=14.0, derivative_cutoff=1.0
+    ):
+        self.enabled = enabled
+        self.min_cutoff = min_cutoff
+        self.beta = beta
+        self.derivative_cutoff = derivative_cutoff
+        self.reset()
+
+    def reset(self):
+        self.sleeves = {k: SleeveState() for k in ("left", "right")}
+        self.shape = None
+        self.visibility = None
+        self.predicted = set()
+        self.frame_id = None
+        self.tracking = "LOST"
+        self.processing_ms = 0
+        self.velocity = None
+        self.raw = None
+        self.signature = None
         self.previous = None
         self.timestamp = 0
         self.session = None
 
-    def update(self, pose, visible, shape, stamp, session):
+    def update(self, pose, visible, shape, stamp, session, rgb=None):
+        started = time.perf_counter_ns()
         size = np.array(shape[::-1], np.float32)
         current = pose / size
+        raw = current.copy()
+        velocity = np.zeros_like(current)
+        measured = np.where(
+            np.isfinite(raw).all(axis=1) & np.isfinite(visible), visible, 0
+        )
+        dt = stamp - self.timestamp
+        self.predicted = set()
+        signature = hashlib.sha256(rgb).digest() if rgb is not None else None
         if (
             self.session == session
             and self.previous is not None
-            and 0 < stamp - self.timestamp < 350
+            and 0 < dt < 350
+            and self.shape == shape
         ):
             delta = current - self.previous
-            speed = np.linalg.norm(delta, axis=1)
-            weight = np.clip(0.48 + speed * 23, 0.48, 1)
-            current = self.previous + delta * weight[:, None]
+            valid = (measured >= 0.25) & (self.visibility >= 0.25)
+            # One Euro in image fractions, seconds and Hz. Preserve the old
+            # immediate response once motion reaches the old full-gain speed.
+            seconds = dt * 0.001
+
+            def gain(hz):
+                k = 2 * np.pi * hz * seconds
+                return k / (1 + k)
+
+            rate = (raw[valid] - self.raw[valid]) / seconds
+            velocity[valid] = self.velocity[valid] + gain(self.derivative_cutoff) * (
+                rate - self.velocity[valid]
+            )
+            speed = np.linalg.norm(velocity, axis=1)
+            weight = gain(self.min_cutoff + self.beta * speed)
+            full_speed = 0.52 / (23 * 0.167)
+            weight = np.maximum(
+                weight,
+                np.minimum(1, np.linalg.norm(delta, axis=1) / (seconds * full_speed)),
+            )
+            if self.enabled and signature and signature == self.signature:
+                # Identical input, same tracking interval. Reject tracker noise only.
+                error = np.linalg.norm(delta * size, axis=1)
+                joints = np.r_[11:17, 23:25]
+                weight[:] = error > 2
+                # Re-anchor the chain together during tracker acquisition.
+                weight[joints] = np.any(valid[joints] & (error[joints] > 2))
+            if self.enabled:
+                current[valid] -= delta[valid] * (1 - weight[valid, None])
             # Only bridge a brief occlusion, never recursively keep an old arm.
             for wrist in (15, 16):
                 elbow = wrist - 2
@@ -127,15 +229,31 @@ class Motion:
                 if (
                     compatible
                     and visible[wrist] < 0.35
+                    # A weak measured wrist must undergo the current-frame
+                    # segment support test at its actual location.
+                    and (visible[wrist] == 0 or visible[wrist] >= 0.25)
                     and self.visibility[wrist] >= 0.55
+                    and self.visibility[elbow] >= 0.45
                     and visible[elbow] >= 0.45
                 ):
                     current[wrist] = current[elbow] + old_forearm
-                    visible[wrist] = 0.35
-        self.previous = current
-        self.visibility = visible.copy()
+                    self.predicted.add(wrist)
+                    measured[wrist] = 0
+        else:
+            self.sleeves = {k: SleeveState() for k in ("left", "right")}
+        self.tracking = "TRACKING"
+        self.previous = current.copy()
+        self.raw = raw
+        self.velocity = velocity
+        self.raw[measured < 0.25] = 0
+        self.velocity[measured < 0.25] = 0
+        self.previous[measured < 0.25] = 0
+        self.visibility = measured
+        self.shape = shape
+        self.signature = signature
         self.session = session
         self.timestamp = stamp
+        self.processing_ms = (time.perf_counter_ns() - started) * 1e-6
         return current * size
 
 
@@ -191,7 +309,20 @@ def sleeve_diagnostics(debug, traces, protected, foreground, visible, alpha):
     debug.update(sleeve_raw=raw, occlusion=occlusion, sleeve_alpha=final, counts=counts)
 
 
-def dress(rgb, conf, pose, vis, depth, garment, width, torso, debug=None):
+def dress(
+    rgb,
+    conf,
+    pose,
+    vis,
+    depth,
+    garment,
+    width,
+    torso,
+    debug=None,
+    *,
+    sleeves=None,
+    measured_pose=None,
+):
     h, w = rgb.shape[:2]
     shoulder = (pose[11] + pose[12]) * 0.5
     hip = (pose[23] + pose[24]) * 0.5
@@ -212,6 +343,28 @@ def dress(rgb, conf, pose, vis, depth, garment, width, torso, debug=None):
     hands = np.zeros((h, w), np.uint8)
     palms = np.zeros_like(hands)
     for wrist in (15, 16):
+        # Keep the filtered hull inside Motion's existing two-pixel jitter
+        # band. Add current palm evidence when the wrist outruns it.
+        if (
+            measured_pose is not None
+            and vis[wrist] >= 0.55
+            and np.linalg.norm(measured_pose[wrist] - pose[wrist]) > 2
+        ):
+            observed = measured_pose[wrist]
+            tips = [
+                measured_pose[k]
+                for k in (wrist + 2, wrist + 4, wrist + 6)
+                if vis[k] >= 0.55
+                and 0.06 * width
+                < np.linalg.norm(measured_pose[k] - observed)
+                < 0.5 * width
+            ]
+            if len(tips) >= 2:
+                cv2.fillConvexPoly(
+                    palms,
+                    cv2.convexHull(np.rint([observed, *tips]).astype(np.int32)),
+                    1,
+                )
         pt = tuple(np.rint(pose[wrist]).astype(int))
         cv2.circle(hands, pt, max(2, round(width * 0.17)), 1, -1)
         fingers = []
@@ -237,7 +390,7 @@ def dress(rgb, conf, pose, vis, depth, garment, width, torso, debug=None):
     # Restrict extra hem coverage to clothing matching the original top just above the waist.
     hem = 1.09 * garment.length
     band = clothes & (y > 0.58) & (y < 0.82) & (np.abs(x) < 0.4)
-    if band.sum() > 20 and hem < 1.16:
+    if garment.mode == "replacement" and band.sum() > 20 and hem < 1.16:
         color = np.median(rgb[band], axis=0)
         similar = cv2.inRange(rgb, tuple(color - 44), tuple(color + 44)) > 0
         candidate = clothes & similar & (np.abs(x) < 0.45) & (y > 0.64) & (y < 1.3)
@@ -259,6 +412,8 @@ def dress(rgb, conf, pose, vis, depth, garment, width, torso, debug=None):
     fabric = (cloth_edge > 0.7) & clothes & ~skin & ~protected
     seam = -0.16 + collar - fabric * (collar + np.maximum(-tilt, 0))
     body = (np.abs(x) < half + 0.08 * cloth_edge) & (y > seam) & (y < hem)
+    if garment.fit == "oversize":
+        body |= clothes & (np.abs(x) < half + 0.08) & (y > seam) & (y < hem)
     u = np.clip(0.5 + 0.5 * x / half, 0, 1) * (garment.body.shape[1] - 1)
     v = np.clip((y + 0.16) / (hem + 0.16), 0, 1) * (garment.body.shape[0] - 1)
     panel = cv2.remap(garment.body, u, v, cv2.INTER_LINEAR)
@@ -286,6 +441,8 @@ def dress(rgb, conf, pose, vis, depth, garment, width, torso, debug=None):
                 or not supported_segment(arm[1], arm[2], limb, width, hand_mask)
             ):
                 log.append(("elbow_unreliable", float(vis[s + 2])))
+                if sleeves is not None:
+                    sleeves[label].select([], garment.short, log)
                 continue
             log.append(("elbow_supported", float(vis[s + 2])))
         if vis[s + 4] < 0.25:
@@ -298,6 +455,8 @@ def dress(rgb, conf, pose, vis, depth, garment, width, torso, debug=None):
             else:
                 arm[2] = arm[1]
                 log.append(("wrist_unreliable", float(vis[s + 4])))
+        if not garment.short and garment.forearm_fraction < 1:
+            arm[2] = arm[1] + garment.forearm_fraction * (arm[2] - arm[1])
         cv2.polylines(
             skeleton,
             [np.rint(arm).astype(np.int32)],
@@ -328,6 +487,8 @@ def dress(rgb, conf, pose, vis, depth, garment, width, torso, debug=None):
             checks[label] if debug is not None else None,
             cuff_at_wrist=garment.cuff_at_wrist,
         )
+        if sleeves is not None:
+            strips = sleeves[label].select(strips, garment.short, log)
         for points, uv in strips:
             front = (
                 uv[0, 1] > 0.0 and min(depth[s + 2], depth[s + 4]) < depth[s] - 0.025
@@ -465,19 +626,35 @@ def render_garment(
     session,
     debug_mode=None,
     diagnostics=None,
+    *,
+    frame_id=None,
+    capture_ms=None,
 ):
     start = time.perf_counter()
     rgb = renderer.resize_frame(bgr, side)
     h, w = rgb.shape[:2]
     trace_mode = debug_mode in TRACE_MODES
+    garment_id, session_id = session if isinstance(session, tuple) else ("", session)
+    identity = {
+        "frame_id": timestamp if frame_id is None else frame_id,
+        "timestamp_ms": timestamp,
+        "session_id": session_id,
+        "garment_id": garment_id,
+        "capture_ms": timestamp if capture_ms is None else capture_ms,
+    }
     if trace_mode and diagnostics is None:
         diagnostics = {}
 
     def finish(reason):
+        if reason not in ("RENDERED", "stale_frame"):
+            motion.reset()
         if diagnostics is not None:
             diagnostics["reason"] = reason
         return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), {
-            "frame_id": timestamp,
+            **identity,
+            "tracking": motion.tracking,
+            "temporal_ms": motion.processing_ms,
+            "sleeves": {k: vars(v).copy() for k, v in motion.sleeves.items()},
             "rendered": reason == "RENDERED",
             "reason": reason,
             "compute_ms": (time.perf_counter() - start) * 1000,
@@ -485,9 +662,16 @@ def render_garment(
 
     if diagnostics is not None:
         diagnostics.clear()
-        diagnostics.update(
-            frame_id=timestamp, timestamp_ms=timestamp, original=rgb.copy()
+        diagnostics.update(**identity, original=rgb.copy())
+    if (
+        motion.session == session
+        and motion.frame_id is not None
+        and (
+            identity["frame_id"] <= motion.frame_id
+            or identity["capture_ms"] <= motion.timestamp
         )
+    ):
+        return finish("stale_frame")
     result = detector.detect_for_video(
         mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), timestamp
     )
@@ -510,10 +694,15 @@ def render_garment(
         or max(vis[23:25]) < 0.35
     ):
         return finish("low_landmark_visibility")
-    bad = ~np.isfinite(pose).all(axis=1)
+    bad = ~np.isfinite(pose).all(axis=1) | ~np.isfinite(vis) | ~np.isfinite(depth)
+    if bad[[11, 12, 23, 24]].any():
+        return finish("invalid_torso")
+    depth[bad] = 0
     pose[bad] = 0
     vis[bad] = 0
-    pose = motion.update(pose, vis, (h, w), timestamp, session)
+    measured_pose = pose
+    pose = motion.update(pose, vis, (h, w), identity["capture_ms"], session, rgb)
+    motion.frame_id = identity["frame_id"]
     for s in (11, 12):
         if bad[s + 2]:
             pose[s + 2] = pose[s]
@@ -552,7 +741,7 @@ def render_garment(
     debug = diagnostics if diagnostics is not None else ({} if debug_mode else None)
     if debug is not None:
         debug.update(
-            frame_id=timestamp,
+            **identity,
             roi=(int(x0), int(y0), int(x1), int(y1)),
             visibility=vis.copy(),
         )
@@ -566,8 +755,16 @@ def render_garment(
         width,
         torso,
         debug,
+        sleeves=motion.sleeves,
+        measured_pose=measured_pose - np.float32([x0, y0]),
     )
     if debug is not None:
+        debug["states"] = {k: vars(v).copy() for k, v in motion.sleeves.items()}
+        debug["temporal_ms"] = motion.processing_ms
+        for wrist in motion.predicted:
+            debug["reports"]["left" if wrist == 15 else "right"].append(
+                ("predicted_wrist", float(vis[wrist]))
+            )
         for label, strips in debug["meshes"].items():
             if not strips:
                 continue

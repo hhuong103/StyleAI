@@ -3,7 +3,9 @@
 import argparse
 import io
 import json
+import re
 import time
+from collections import OrderedDict
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -70,12 +72,16 @@ def rack_assets(path, assets):
     return split_garment(tex, path.stem, length)
 
 
-def serve(port, origins, debug_mode=None):
+def serve(port, origins, debug_mode=None, temporal=True):
     def callback(renderer, detector, segmenter, mp, assets, save, max_side):
         frame_id = 0
         timestamp = 0
         busy = Lock()
-        motion = Motion()
+        motion = Motion(enabled=temporal)
+        tracker = None
+        active = None
+        last_finished = 0
+        latest = OrderedDict()
         garments = {"hanging-" + p.stem: p for p in RACK.glob("*.png")}
 
         @lru_cache(maxsize=20)
@@ -114,7 +120,7 @@ def serve(port, origins, debug_mode=None):
                     b"",
                     extra={
                         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session",
+                        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session, X-Vton-Frame-Id, X-Vton-Capture",
                         "Access-Control-Max-Age": "600",
                         "Access-Control-Allow-Private-Network": "true",
                     },
@@ -130,6 +136,7 @@ def serve(port, origins, debug_mode=None):
                             "ready": True,
                             "engine": "T13-2 CPU",
                             "rack_renderer": "articulated",
+                            "temporal": temporal,
                             "debug": debug_mode,
                             "garments": sorted(garments),
                         }
@@ -155,16 +162,41 @@ def serve(port, origins, debug_mode=None):
                     with Image.open(io.BytesIO(payload)) as picture:
                         if picture.format != "JPEG" or max(picture.size) > 1024:
                             return self.reply(400, b"{}")
+                    session = self.headers.get("X-Vton-Session", "")
+                    fid = self.headers.get("X-Vton-Frame-Id")
+                    capture = self.headers.get("X-Vton-Capture")
+                    if (
+                        not re.fullmatch(r"[a-zA-Z0-9_-]{0,64}", session)
+                        or (fid is not None or capture is not None)
+                        and not (
+                            session
+                            and re.fullmatch(r"[1-9][0-9]{0,14}", fid or "")
+                            and re.fullmatch(r"[0-9]{1,15}", capture or "")
+                        )
+                    ):
+                        return self.reply(400, b"{}")
                     # One shared VIDEO tracker and one global render packet. Never
                     # queue older frames behind a slow render from another tab.
                     if not busy.acquire(blocking=False):
                         return self.reply(429, b"{}")
                     try:
-                        shown, row = self.render(payload, key)
+                        identity = (key, session)
+                        if fid:
+                            last_id, last_time = latest.get(identity, (0, -1))
+                            if int(fid) <= last_id or int(capture) <= last_time:
+                                return self.reply(409, b"{}")
+                            latest[identity] = (int(fid), int(capture))
+                            latest.move_to_end(identity)
+                            if len(latest) > 64:
+                                latest.popitem(last=False)
+                        shown, row = self.render(payload, identity, fid, capture)
                     finally:
                         busy.release()
                     headers = {
-                        "Access-Control-Expose-Headers": "X-VTON-Rendered, X-VTON-Reason, X-VTON-Ms, X-VTON-Frame-Id",
+                        "Access-Control-Expose-Headers": "X-VTON-Rendered, X-VTON-Reason, X-VTON-Ms, X-VTON-Frame-Id, X-Vton-Session, X-Vton-Capture, X-Vton-Garment",
+                        "X-Vton-Session": session,
+                        "X-Vton-Garment": key,
+                        "X-Vton-Capture": capture or row.get("timestamp_ms", 0),
                         "X-VTON-Rendered": str(row["rendered"]).lower(),
                         "X-VTON-Reason": row["reason"],
                         "X-VTON-Ms": round(row["compute_ms"]),
@@ -183,7 +215,7 @@ def serve(port, origins, debug_mode=None):
                     if not ok:
                         raise RuntimeError("JPEG encoding failed")
                     self.reply(200, encoded.tobytes(), "image/jpeg", headers)
-                except (BrokenPipeError, ConnectionResetError):
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     pass
                 except (
                     ValueError,
@@ -195,17 +227,51 @@ def serve(port, origins, debug_mode=None):
                     print(f"Frame failed: {type(error).__name__}: {error}", flush=True)
                     self.reply(500, b'{"error":"Frame processing failed"}')
 
-            def render(self, payload, key):
-                nonlocal timestamp, frame_id
+            def render(self, payload, identity, fid, capture):
+                nonlocal timestamp, frame_id, tracker, active, last_finished
+                key, _session = identity
                 bgr = cv2.imdecode(np.frombuffer(payload, np.uint8), cv2.IMREAD_COLOR)
                 if bgr is None:
                     raise ValueError("Invalid JPEG")
                 timestamp = max(timestamp + 1, time.monotonic_ns() // 1_000_000)
                 try:
                     if self.path != "/frame":
+                        # Exclude inference and model startup from idle time.
+                        # Adaptive web resizing preserves normalized VIDEO coordinates.
+                        h, w = bgr.shape[:2]
+                        aspect = w / h
+                        if (
+                            tracker is None
+                            or active is None
+                            or active[0] != identity
+                            or abs(active[1] - aspect) > (1 + aspect) / h
+                            or timestamp - last_finished >= 350
+                        ):
+                            if tracker is not None:
+                                tracker.close()
+                                tracker = None
+                            motion.reset()
+                            # VIDEO tracking has its own history beyond Motion.
+                            vision = mp.tasks.vision
+                            model = (
+                                Path(__file__).parent
+                                / "replay/models/pose_landmarker_lite.task"
+                            )
+                            tracker = vision.PoseLandmarker.create_from_options(
+                                vision.PoseLandmarkerOptions(
+                                    base_options=mp.tasks.BaseOptions(
+                                        model_asset_path=str(model)
+                                    ),
+                                    running_mode=vision.RunningMode.VIDEO,
+                                    min_pose_detection_confidence=0.5,
+                                    min_pose_presence_confidence=0.5,
+                                    min_tracking_confidence=0.5,
+                                )
+                            )
+                            active = (identity, aspect)
                         return render_garment(
                             renderer,
-                            detector,
+                            tracker,
                             segmenter,
                             mp,
                             load_garment(key),
@@ -213,8 +279,10 @@ def serve(port, origins, debug_mode=None):
                             timestamp,
                             max_side,
                             motion,
-                            (key, self.headers.get("X-Vton-Session", "")[:64]),
+                            identity,
                             debug_mode,
+                            frame_id=int(fid) if fid else timestamp,
+                            capture_ms=int(capture) if capture else timestamp,
                         )
                     return live_frame(
                         renderer,
@@ -228,6 +296,7 @@ def serve(port, origins, debug_mode=None):
                         max_side,
                     )
                 finally:
+                    last_finished = time.monotonic_ns() // 1_000_000
                     portable.PENDING = portable.PACKET = None
                     frame_id = (frame_id + 1) % len(portable.BASE.FRAMES)
 
@@ -243,6 +312,9 @@ def serve(port, origins, debug_mode=None):
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
+            finally:
+                if tracker is not None:
+                    tracker.close()
         return {}
 
     portable.run_bundle(Path(__file__).resolve().parent, None, 512, callback)
@@ -251,6 +323,11 @@ def serve(port, origins, debug_mode=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--no-temporal",
+        action="store_true",
+        help="Disable adaptive landmark smoothing for replay",
+    )
     parser.add_argument("--origin", action="append", default=[])
     parser.add_argument(
         "--debug",
@@ -270,4 +347,5 @@ if __name__ == "__main__":
             ]
         ),
         args.debug,
+        temporal=not args.no_temporal,
     )

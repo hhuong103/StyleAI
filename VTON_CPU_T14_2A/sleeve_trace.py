@@ -68,6 +68,18 @@ def collect(d, garment, composite):
     summary = {
         "frame_id": d["frame_id"],
         "timestamp_ms": d["timestamp_ms"],
+        "coverage_profile": {
+            "mode": garment.mode,
+            "fit": garment.fit,
+            "sleeve": "short"
+            if garment.short
+            else "long"
+            if garment.forearm_fraction == 1
+            else "partial",
+            "forearm_fraction": garment.forearm_fraction,
+            "length": garment.length,
+        },
+        **{k: d.get(k) for k in ("session_id", "garment_id", "capture_ms")},
         "roi": d["roi"],
         "xy": pose.tolist(),
         "measured_xy": np.where(
@@ -173,6 +185,7 @@ def collect(d, garment, composite):
                     ]
                 )
         summary["arms"][label] = {
+            "state": d.get("states", {}).get(label),
             "visibility": d["input_visibility"][ids].tolist(),
             "valid": d["valid"][ids].tolist(),
             "elevation": angle(

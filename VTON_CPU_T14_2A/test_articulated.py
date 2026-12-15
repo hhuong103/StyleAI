@@ -52,6 +52,22 @@ class FittingTests(unittest.TestCase):
         self.conf[110:120, 145:155] = [0, 0, 1, 0, 0, 0]
         np.testing.assert_array_equal(self.render()[115, 150], self.rgb[115, 150])
 
+    def test_current_palm_over_clothing(self):
+        observed = self.pose.copy()
+        observed[[15, 17, 19, 21]] = [[130, 110], [110, 90], [110, 128], [105, 112]]
+        out = dress(
+            self.rgb,
+            self.conf,
+            self.pose,
+            self.vis,
+            np.zeros(33),
+            self.garment,
+            80,
+            120,
+            measured_pose=observed,
+        )
+        np.testing.assert_array_equal(out[110, 115], self.rgb[110, 115])
+
     def test_detached_cloth_island(self):
         self.conf[130:160, 145:180] = [1, 0, 0, 0, 0, 0]
         self.conf[135:155, 150:170] = [0, 0, 0, 0, 1, 0]
@@ -70,6 +86,19 @@ class FittingTests(unittest.TestCase):
 
     def test_matching_trousers_are_not_a_long_shirt(self):
         np.testing.assert_array_equal(self.render()[185, 120], self.rgb[185, 120])
+
+    def test_prediction_is_not_a_measurement(self):
+        motion = Motion()
+        motion.update(self.pose, self.vis, self.rgb.shape[:2], 1, "a")
+        weak = self.vis.copy()
+        weak[15] = 0.30
+        motion.update(self.pose, weak, self.rgb.shape[:2], 101, "a")
+        self.assertEqual(motion.predicted, {15})
+        fresh = self.pose.copy()
+        fresh[15, 0] += 1
+        pose = motion.update(fresh, self.vis, self.rgb.shape[:2], 201, "a")
+        np.testing.assert_allclose(pose[15], fresh[15], atol=1e-4)
+        self.assertFalse(motion.predicted)
 
     def test_tracking_lag_occlusion_and_session_reset(self):
         motion = Motion()

@@ -161,9 +161,6 @@ export function VirtualStore() {
       setSelected((selected + delta + garments.length) % garments.length);
     return (
       <>
-        <div className={styles.wallBrand}>
-          <Brand />
-        </div>
         <div
           ref={rack}
           className={styles.rack}
