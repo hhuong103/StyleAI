@@ -132,7 +132,7 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
       },
     });
   });
-  await page.route("http://127.0.0.1:8765/**", (route) =>
+  await page.route("**/vton/frame/**", (route) =>
     route.fulfill({
       headers: {
         "Access-Control-Allow-Origin": "*",

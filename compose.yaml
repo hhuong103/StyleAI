@@ -132,6 +132,18 @@ services:
       timeout: 5s
       retries: 12
     restart: unless-stopped
+  vton-cpu:
+    build:
+      context: VTON_CPU_T14_2A
+    volumes:
+      - ./apps/web/public/images/try-on/hanging:/app/apps/web/public/images/try-on/hanging:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
   proxy:
     image: nginx:1.28-alpine
     ports:
@@ -142,6 +154,8 @@ services:
       web:
         condition: service_healthy
       api:
+        condition: service_healthy
+      vton-cpu:
         condition: service_healthy
     restart: unless-stopped
 volumes:

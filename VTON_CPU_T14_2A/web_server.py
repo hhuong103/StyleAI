@@ -10,6 +10,7 @@ from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
+from urllib.parse import urlsplit
 
 import cv2
 import numpy as np
@@ -72,7 +73,7 @@ def rack_assets(path, assets):
     return split_garment(tex, path.stem, length)
 
 
-def serve(port, origins, debug_mode=None, temporal=True):
+def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
     def callback(renderer, detector, segmenter, mp, assets, save, max_side):
         frame_id = 0
         timestamp = 0
@@ -90,6 +91,19 @@ def serve(port, origins, debug_mode=None, temporal=True):
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+
+            def allowed_origin(self):
+                origin = self.headers.get("Origin", "")
+                if origin in origins:
+                    return True
+                # Same-origin requests arrive through the local reverse proxy.
+                # The bridge is only reachable on the private Compose network.
+                parsed = urlsplit(origin)
+                return bool(
+                    host != "127.0.0.1"
+                    and parsed.scheme in ("http", "https")
+                    and parsed.netloc == self.headers.get("Host")
+                )
 
             def log_message(self, *_):
                 pass
@@ -113,7 +127,7 @@ def serve(port, origins, debug_mode=None, temporal=True):
                 self.wfile.write(body)
 
             def do_OPTIONS(self):
-                if self.headers.get("Origin") not in origins:
+                if not self.allowed_origin():
                     return self.reply(403, b"{}")
                 self.reply(
                     204,
@@ -144,7 +158,7 @@ def serve(port, origins, debug_mode=None, temporal=True):
                 )
 
             def do_POST(self):
-                if self.headers.get("Origin") not in origins:
+                if not self.allowed_origin():
                     return self.reply(403, b"{}")
                 key = self.path.removeprefix("/frame/")
                 if self.path != "/frame" and (
@@ -306,8 +320,8 @@ def serve(port, origins, debug_mode=None, temporal=True):
                 connection.settimeout(10)
                 return connection, address
 
-        with LocalServer(("127.0.0.1", port), Handler) as server:
-            print(f"VTON CPU ready: http://127.0.0.1:{port}", flush=True)
+        with LocalServer((host, port), Handler) as server:
+            print(f"VTON CPU ready: http://{host}:{port}", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
@@ -323,6 +337,7 @@ def serve(port, origins, debug_mode=None, temporal=True):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument(
         "--no-temporal",
         action="store_true",
@@ -348,4 +363,5 @@ if __name__ == "__main__":
         ),
         args.debug,
         temporal=not args.no_temporal,
+        host=args.host,
     )

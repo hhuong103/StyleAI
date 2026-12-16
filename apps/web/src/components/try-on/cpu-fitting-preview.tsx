@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./cpu-fitting-preview.module.css";
 
-const bridge = "http://127.0.0.1:8765";
+const bridge = "/vton";
 
 export function CPUFittingPreview({
   garment,

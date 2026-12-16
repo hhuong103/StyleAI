@@ -15,7 +15,7 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
       const file = require("node:path").resolve(
         ".local/qa1c/verified/A/10/composite.png",
       );
-      await p.route("http://127.0.0.1:8765/frame/**", (route) => {
+      await p.route("**/vton/frame/**", (route) => {
         const h = route.request().headers();
         const id = ++requests;
         return route.fulfill({
@@ -100,12 +100,15 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
     const port = Number(process.env.WEB_PORT || 3000);
     const rose = process.argv.includes("--rose");
     const emerald = process.argv.includes("--emerald");
-    const id = emerald
-      ? "emerald-long-dress"
-      : rose
-        ? "rose-boucle"
-        : "navy-puffer";
-    const endpoint = `http://127.0.0.1:8765/frame/hanging-${id}`;
+    const teal = process.argv.includes("--teal");
+    const id = teal
+      ? "teal-tweed-jacket"
+      : emerald
+        ? "emerald-long-dress"
+        : rose
+          ? "rose-boucle"
+          : "navy-puffer";
+    const endpoint = `http://127.0.0.1:${port}/vton/frame/hanging-${id}`;
     let rendered = false;
     p.on("response", (response) => {
       if (
@@ -140,13 +143,17 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
         };
       });
     await p.goto(`http://127.0.0.1:${port}/try-on`);
-    if (rose || emerald) {
+    if (rose || emerald || teal) {
       await p
         .getByRole("button", { name: "Women’s Clothing", exact: true })
         .click();
-      const name = emerald ? "Emerald Long Dress" : "Rose Bouclé Jacket";
+      const name = teal
+        ? "Teal Tweed Jacket"
+        : emerald
+          ? "Emerald Long Dress"
+          : "Rose Bouclé Jacket";
       const tryOn = p.getByRole("button", { name: "Try on " + name });
-      if (emerald) {
+      if (emerald || teal) {
         for (let i = 0; i < 14 && !(await tryOn.count()); i++)
           await p.getByRole("button", { name: "Previous garment" }).click();
       } else {

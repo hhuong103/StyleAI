@@ -2,20 +2,20 @@ param([int]$Port = 8765, [string]$Python = '', [switch]$Install, [switch]$WithWe
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if ($WithWeb) {
-    if ($Port -ne 8765) { throw 'The web preview uses port 8765.' }
+    if ($Port -ne 8765) { throw 'The Compose VTON service uses port 8765 internally.' }
     Push-Location -LiteralPath $projectRoot
     try {
-        docker compose build web
-        if ($LASTEXITCODE -ne 0) { throw 'Cannot build the current web preview.' }
-        docker compose up -d --wait web proxy
-        if ($LASTEXITCODE -ne 0) { throw 'Cannot start the web preview. Check Docker Desktop.' }
+        docker compose build web vton-cpu
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot build the web and VTON services.' }
+        docker compose up -d --wait web vton-cpu proxy
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot start the web and VTON services. Check Docker Desktop.' }
         $address = docker compose port proxy 80
         if ($LASTEXITCODE -ne 0) { throw 'Cannot locate the web proxy.' }
         Write-Host "Try-on URL: http://$address/try-on"
     } finally {
         Pop-Location
     }
-    $Background = $true
+    return
 }
 function Get-VtonHealth {
     try { Invoke-RestMethod "http://127.0.0.1:$Port/health" -TimeoutSec 3 } catch { $null }
