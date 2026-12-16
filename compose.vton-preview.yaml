@@ -1,0 +1,32 @@
+services:
+  vton-preview:
+    build: ./VTON_CPU_T14_2A
+    environment:
+      VTON_TORSO_GUARD: ${VTON_TORSO_GUARD:-1}
+      VTON_ELBOW_RETRY: ${VTON_ELBOW_RETRY:-0}
+      VTON_CONFIRMED_ARM: ${VTON_CONFIRMED_ARM:-0}
+      VTON_FABRIC_GUARD: ${VTON_FABRIC_GUARD:-1}
+      VTON_LAYER_VIEW: ${VTON_LAYER_VIEW:-0}
+      VTON_MIRROR_ARM_CHECK: ${VTON_MIRROR_ARM_CHECK:-0}
+      VTON_SLEEVE_RECOVERY: "1"
+    volumes:
+      - ./apps/web/public/images/try-on/hanging:/app/apps/web/public/images/try-on/hanging:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8765/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  showroom-preview:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:3003:80"
+    volumes:
+      - ./infra/nginx.conf:/tmp/showroom.conf:ro
+    command: ["/bin/sh", "-ec", "sed 's/vton-cpu:8765/vton-preview:8765/' /tmp/showroom.conf > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
+    depends_on:
+      vton-preview:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy

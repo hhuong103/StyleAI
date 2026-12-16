@@ -45,7 +45,7 @@ def section(point, normal, radius):
 
 
 def build_strips(
-    joints, side, width, torso, short, report, checks=None, *, cuff_at_wrist=False
+    joints, side, width, torso, short, report, checks=None, *, cuff_at_wrist=False, retry_joint=False
 ):
     """Use a shared elbow edge, bounded on tight folds and foreshortening."""
     shoulder, elbow, wrist = joints
@@ -95,6 +95,17 @@ def build_strips(
             candidates.append((joint, end, 0.5, 1.0, 1.0))
         else:
             report.append(("lower_rejected", float(lengths[1])))
+    # A short projected forearm can invert the inner bisector edge.
+    # Retry only a rejected lower strip with the existing folded joint.
+    if retry_joint and len(candidates) == 2 and not folded:
+        state, _ = check_strip(np.vstack((joint, end)), side, scale)
+        if state in ("stretch", "flipped", "degenerate"):
+            a = section(elbow + 0.17 * radius * upper, n0, 0.25 * radius)
+            b = section(elbow - 0.17 * radius * lower, n1, 0.25 * radius)
+            if all(check_strip(np.vstack(pair), side, scale)[0] == "ok"
+                   for pair in ((start, joint), (start, a), (b, end))):
+                report.append(("split_" + state, 0.0))
+                candidates = [(start, a, 0., .5, 1.), (b, end, .5, 1., 1.)]
     strips = []
     for a, b, v0, v1, fraction in candidates:
         points = np.vstack((a, b)).astype(np.float32)
@@ -108,7 +119,7 @@ def build_strips(
     return strips
 
 
-def paint_strip(layer, fabric, points, uv, clothing, body, x, side, front, trace=None):
+def paint_strip(layer, fabric, points, uv, clothing, body, x, side, front, trace=None, core=None, local_depth=None):
     """Rasterize one continuous UV map. Only one layer owns each output pixel."""
     h, w = layer.shape[:2]
     lo = np.maximum(0, np.floor(points.min(0)).astype(int))
@@ -136,15 +147,43 @@ def paint_strip(layer, fabric, points, uv, clothing, body, x, side, front, trace
     outer = np.abs(atlas[:, :, 0] - 0.5) * 2
     inside = (owners > 0) & (clothing[roi] | (outer < 0.71))
     if trace is not None:
+        if uv[0, 1] > 0:
+            trace["lower"] = np.zeros((h, w), bool)
+            trace["lower"][roi] = owners > 0
+            trace["lower_support"] = np.zeros((h, w), bool)
+            trace["lower_support"][roi] = inside
         trace["raw"][roi] |= owners > 0
         trace["supported"][roi] |= inside
     if not front:
-        inside &= ~body[roi] | (-side * x[roi] >= 0.44)
+        allowed = ~body[roi] | (-side * x[roi] >= 0.44)
+        if local_depth is not None:
+            # Compare only the clothing-supported core crossing the torso.
+            ys, xs = np.nonzero(inside & ~allowed & local_depth[2][roi] & (outer < .68))
+            if len(ys):
+                (sr, sl, hr, hl, elbow, wrist), y, _ = local_depth
+                t = np.clip(y[roi][ys,xs],0,1)
+                u = np.clip(x[roi][ys,xs]+.5,0,1)
+                shoulders = sr + (sl-sr)*u
+                hips = hr + (hl-hr)*u
+                torso_z = shoulders + (hips-shoulders)*t
+                v = np.clip(2*atlas[ys,xs,1]-1,0,1)
+                nearer = elbow + (wrist-elbow)*v < torso_z - .025
+                allowed[ys,xs] = nearer
+                if trace is not None:
+                    trace["depth_promoted"] = int(nearer.sum())
+        inside &= allowed
     else:
         inside &= ~body[roi] | (-side * x[roi] >= 0.44) | (outer < 0.68)
     if not np.any(inside):
         return
+    if core is not None:
+        # Later strips own overlaps. Upper arm texels may seed colour only.
+        core[roi][inside] = 0
+        core[roi][inside & (outer < .60)] = side * (2 if uv[0,1] > 0 else 1)
     if trace is not None:
+        if uv[0, 1] > 0:
+            trace["lower_paint"] = np.zeros((h, w), bool)
+            trace["lower_paint"][roi] = inside
         trace["painted"][roi] |= inside
         trace["owner"][roi][inside] = side
     np.clip(atlas, 0, 1, out=atlas)

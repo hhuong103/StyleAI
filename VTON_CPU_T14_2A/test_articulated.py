@@ -48,6 +48,17 @@ class FittingTests(unittest.TestCase):
             )
         self.assertTrue(np.all(self.render()[mask > 0, 2] < 50))
 
+    def test_context_restores_only_supported_sleeve_fabric(self):
+        context = self.conf.copy()
+        self.conf[71:82, 50:65] = [1, 0, 0, 0, 0, 0]
+        self.conf[75, 59] = [0, 0, 0, 1, 0, 0]
+        baseline = self.render()
+        output = dress(self.rgb, self.conf, self.pose, self.vis, np.zeros(33),
+                       self.garment, 80, 120, sleeve_context=context)
+        np.testing.assert_array_equal(baseline[76, 57], self.rgb[76, 57])
+        self.assertLess(output[76, 57, 2], 50)
+        np.testing.assert_array_equal(output[75, 59], self.rgb[75, 59])
+
     def test_preserve_hand_over_chest(self):
         self.conf[110:120, 145:155] = [0, 0, 1, 0, 0, 0]
         np.testing.assert_array_equal(self.render()[115, 150], self.rgb[115, 150])

@@ -133,6 +133,12 @@ services:
       retries: 12
     restart: unless-stopped
   vton-cpu:
+    environment:
+      VTON_SLEEVE_RECOVERY: ${VTON_SLEEVE_RECOVERY:-1}
+      VTON_TORSO_GUARD: ${VTON_TORSO_GUARD:-1}
+      VTON_ELBOW_RETRY: ${VTON_ELBOW_RETRY:-1}
+      VTON_CONFIRMED_ARM: ${VTON_CONFIRMED_ARM:-1}
+      VTON_FABRIC_GUARD: ${VTON_FABRIC_GUARD:-1}
     build:
       context: VTON_CPU_T14_2A
     # Keep tabs opened before the /vton migration working until they reload.

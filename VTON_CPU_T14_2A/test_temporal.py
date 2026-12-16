@@ -56,7 +56,15 @@ class TemporalTests(unittest.TestCase):
         self.assertIn("wrist_supported", d["summary"]["arms"]["left"]["reasons"])
         self.assertGreater(d["layers"]["left_final"][65, 266], 0.99)
 
+    @patch.dict("os.environ", VTON_CONFIRMED_ARM="0")
     def test_independent_recovery(self):
+        self.check_recovery(["long"] + ["upper_only"] * 5 + ["long"])
+
+    @patch.dict("os.environ", VTON_CONFIRMED_ARM="1")
+    def test_confirmed_recovery(self):
+        self.check_recovery(["long","upper_only","upper_only","long","upper_only","long","long"])
+
+    def check_recovery(self, expected):
         modes = []
         for i, case in enumerate([0, "weak", "weak", 0, "weak", 0, 0]):
             d = self.frame(case, 100 + i * 167)
@@ -67,7 +75,7 @@ class TemporalTests(unittest.TestCase):
             ["VALID", "UNCERTAIN", "LOST", "RECOVERING", "LOST", "RECOVERING", "VALID"],
         )
         self.assertEqual(
-            [m for s, m in modes], ["long"] + ["upper_only"] * 5 + ["long"]
+            [m for s, m in modes], expected
         )
 
     def test_session_resolution_and_loss(self):

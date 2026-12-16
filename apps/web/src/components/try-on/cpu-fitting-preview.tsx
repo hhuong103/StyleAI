@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./cpu-fitting-preview.module.css";
+
+import { createFrameTrace, type FrameTrace } from "./frame-trace.mjs";
 
 const bridge = "/vton";
 
@@ -20,6 +22,55 @@ export function CPUFittingPreview({
   const [rendered, setRendered] = useState(false);
   const [metrics, setMetrics] = useState("");
 
+  const [debug, setDebug] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
+  const [info, setInfo] = useState("");
+  const traceRef = useRef<{ id: string; recorder: FrameTrace } | null>(null);
+  const rawSwitch = useRef<{
+    recorder: FrameTrace;
+    frame: number;
+    reason: string;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const switched = rawSwitch.current;
+    if (
+      !rendered &&
+      !error &&
+      switched?.recorder === traceRef.current?.recorder &&
+      switched
+    )
+      switched.recorder.event("display", switched.frame, {
+        status: "raw",
+        reason: switched.reason,
+      });
+    rawSwitch.current = null;
+  }, [rendered, error]);
+  const observed = useRef({
+    capture: 0,
+    status: "idle",
+    reason: "—",
+    ms: null as number | null,
+  });
+  useEffect(() => {
+    setDebug(new URLSearchParams(location.search).get("vtonDebug") === "1");
+    return () => {
+      traceRef.current?.recorder.stop();
+      traceRef.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!measuring) return;
+    const timer = setInterval(() => {
+      const v = observed.current;
+      const shown = output.current?.hidden
+        ? "camera gốc"
+        : output.current?.dataset.frameId;
+      setInfo(
+        `Capture #${v.capture} · Display ${shown ?? "—"} · ${v.status} · CPU ${v.ms ?? "—"} ms · ${v.reason}`,
+      );
+    }, 200);
+    return () => clearInterval(timer);
+  }, [measuring]);
   useEffect(() => {
     const player = video.current!;
     const canvas = output.current!;
@@ -83,6 +134,12 @@ export function CPUFittingPreview({
       document.addEventListener(
         "visibilitychange",
         () => {
+          if (traceRef.current && !canvas.hidden)
+            rawSwitch.current = {
+              recorder: traceRef.current.recorder,
+              frame: displayed,
+              reason: "reset",
+            };
           session = crypto.randomUUID();
           since = performance.now();
           latencies.length = 0;
@@ -106,6 +163,8 @@ export function CPUFittingPreview({
         misses = 0;
       let connectionFailures = 0;
       let stage = "capture";
+      let active: typeof traceRef.current = null;
+      let activeFrame = 0;
       try {
         while (!signal.aborted) {
           stage = "camera frame";
@@ -121,6 +180,28 @@ export function CPUFittingPreview({
           const capture = String(Math.floor(start));
           const frame = ++sequence;
           const owner = session;
+          const run = traceRef.current;
+          active = run;
+          activeFrame = frame;
+          const event = (
+            step: string,
+            status: string,
+            reason: string,
+            details: Record<string, unknown> = {},
+            id = frame,
+          ) => {
+            if (!run || run !== traceRef.current) return;
+            run.recorder.event(step, id, { status, reason, ...details });
+            Object.assign(observed.current, {
+              capture: frame,
+              status: step + " " + status,
+              reason,
+            });
+          };
+          const raw = (reason: string) => {
+            if (run && run === traceRef.current && !canvas.hidden)
+              rawSwitch.current = { recorder: run.recorder, frame, reason };
+          };
           const stale = () =>
             signal.aborted || owner !== session || document.hidden;
           const scale = Math.min(
@@ -134,23 +215,31 @@ export function CPUFittingPreview({
             input.height = h;
           }
           stage = "drawImage";
+          const camera = run ? [player.videoWidth, player.videoHeight] : null;
           context.drawImage(player, 0, 0, w, h);
+          event("capture", "unknown", "ok");
           stage = "toBlob";
           const jpeg = await new Promise<Blob | null>((resolve) =>
             input.toBlob(resolve, "image/jpeg", 0.85),
           );
           if (signal.aborted) return;
-          if (stale()) continue;
+          if (stale()) {
+            event("drop", "skipped", "stale");
+            continue;
+          }
+          if (!jpeg) event("error", "error", "encode");
           if (!jpeg) return fail("Không đọc được hình ảnh từ camera.");
           stage = "fetch";
           let response: Response;
           try {
+            event("send", "unknown", "ok");
             response = await fetch(
               bridge + "/frame/" + encodeURIComponent(garment),
               {
                 method: "POST",
                 headers: {
                   Accept: "image/jpeg",
+                  ...(run ? { "X-Vton-Debug": run.id } : {}),
                   "X-Vton-Session": owner,
                   "X-Vton-Frame-Id": String(frame),
                   "X-Vton-Capture": capture,
@@ -161,8 +250,15 @@ export function CPUFittingPreview({
             );
             connectionFailures = 0;
           } catch (cause) {
+            const why = signal.aborted
+              ? "cancelled"
+              : cause instanceof DOMException && cause.name === "TimeoutError"
+                ? "timeout"
+                : "network";
+            event("error", "error", why);
             if (signal.aborted) return;
             if (owner !== session || document.hidden) continue;
+            raw(why);
             console.error("VTON frame request failed", cause);
             setRendered(false);
             setStatus("Đang kết nối lại dịch vụ thử áo…");
@@ -181,11 +277,60 @@ export function CPUFittingPreview({
             );
             continue;
           }
+          const reason =
+            response.status === 409
+              ? "stale"
+              : response.status === 429
+                ? "busy"
+                : (response.headers.get("X-Vton-Reason") ??
+                  (response.ok ? "unknown" : "renderer"));
+          const ready = response.headers.get("X-VTON-Rendered") === "true";
+          const receive = () => {
+            if (!run || run !== traceRef.current) return;
+            const num = (key: string) =>
+              response.headers.has(key)
+                ? Number(response.headers.get(key))
+                : null;
+            let meta: Record<string, unknown> = {};
+            try {
+              meta = JSON.parse(response.headers.get("X-Vton-Trace") ?? "{}");
+            } catch {}
+            const ms = num("X-VTON-Ms");
+            observed.current.ms = ms;
+            event(
+              "receive",
+              ready
+                ? "rendered"
+                : response.ok || [409, 429].includes(response.status)
+                  ? "skipped"
+                  : "error",
+              ready ? "ok" : reason,
+              {
+                ...meta,
+                geometry:
+                  response.headers.get("X-Vton-Run") === run.id
+                    ? meta.geometry
+                    : undefined,
+                camera,
+                input: [w, h],
+                request_id: frame,
+                result_frame_id: num("X-Vton-Frame-Id"),
+                compute_ms: ms,
+                server_ms: num("X-Vton-Server-Ms"),
+              },
+              num("X-Vton-Frame-Id") ?? frame,
+            );
+          };
+          if (!ready) receive();
           if (stale() || response.status === 409) {
+            if (ready) receive();
+            event("drop", "skipped", "stale");
             await response.body?.cancel();
             continue;
           }
           if (response.status === 429) {
+            event("drop", "skipped", "busy");
+            raw("busy");
             setRendered(false);
             setStatus("Đang chờ bộ xử lý thử áo…");
             await new Promise((resolve) => setTimeout(resolve, 100));
@@ -203,16 +348,21 @@ export function CPUFittingPreview({
             response.headers.get("X-Vton-Garment") !== garment ||
             response.headers.get("X-Vton-Capture") !== capture
           ) {
+            if (ready) receive();
+            event("drop", "skipped", "stale");
             await response.body?.cancel();
             continue;
           }
           stage = "response";
-          const ready = response.headers.get("X-VTON-Rendered") === "true";
+
           if (signal.aborted) return;
           if (ready) {
             stage = "decode";
-            const bitmap = await createImageBitmap(await response.blob());
+            const blob = await response.blob();
+            receive();
+            const bitmap = await createImageBitmap(blob);
             if (stale()) {
+              event("drop", "skipped", "stale");
               bitmap.close();
               continue;
             }
@@ -230,6 +380,7 @@ export function CPUFittingPreview({
             canvas.dataset.captureMs = capture;
             stage = "display";
             draw.drawImage(bitmap, 0, 0);
+            event("display", "rendered", "ok", { source_id: frame });
             const now = performance.now();
             if (start >= since && !document.hidden) {
               latencies.push(now - start);
@@ -259,6 +410,10 @@ export function CPUFittingPreview({
                 : Math.min(512, Math.max(384, side + (slow >= 4 ? -64 : 64)));
             slow = fast = misses = 0;
           }
+          if (!ready) {
+            event("drop", "skipped", reason);
+            raw(reason);
+          }
           setRendered(ready);
           setStatus(
             ready
@@ -268,6 +423,10 @@ export function CPUFittingPreview({
         }
       } catch (cause) {
         if (signal.aborted) return;
+        active?.recorder.event("error", activeFrame, {
+          status: "error",
+          reason: stage === "decode" ? "decode" : "renderer",
+        });
         console.error("VTON preview failed", stage, cause);
         fail(
           "Không xử lý được khung hình camera. Hãy tải lại trang rồi thử lại.",
@@ -286,6 +445,47 @@ export function CPUFittingPreview({
         <video ref={video} muted playsInline aria-label="Camera" />
         <canvas ref={output} hidden={!rendered} aria-label="Kết quả thử áo" />
       </div>
+      {debug && (
+        <aside aria-label="Runtime diagnostics">
+          <output>{info || "DEBUG · Chưa đo"}</output>
+          <div>
+            {measuring ? (
+              <>
+                <button
+                  onClick={() => traceRef.current?.recorder.event("mark")}
+                >
+                  Đánh dấu lỗi
+                </button>
+                <button
+                  onClick={() => {
+                    traceRef.current?.recorder.download();
+                    traceRef.current = null;
+                    setMeasuring(false);
+                  }}
+                >
+                  Dừng &amp; xuất JSON
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => {
+                  const id = crypto.randomUUID();
+                  traceRef.current = {
+                    id,
+                    recorder: createFrameTrace({
+                      video: video.current,
+                      runId: id,
+                    }),
+                  };
+                  setMeasuring(true);
+                }}
+              >
+                Bắt đầu đo
+              </button>
+            )}
+          </div>
+        </aside>
+      )}
       {error ? <p role="alert">{error}</p> : <p role="status">{status}</p>}
       <div className={styles.actions}>
         {rendered && metrics && (

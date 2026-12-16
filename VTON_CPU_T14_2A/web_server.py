@@ -3,6 +3,7 @@
 import argparse
 import io
 import json
+import os
 import re
 import time
 from collections import OrderedDict
@@ -73,13 +74,14 @@ def rack_assets(path, assets):
     return split_garment(tex, path.stem, length)
 
 
-def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
+def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1", sleeve_recovery=False, mirror_arm_check=False):
     def callback(renderer, detector, segmenter, mp, assets, save, max_side):
         frame_id = 0
         timestamp = 0
         busy = Lock()
         motion = Motion(enabled=temporal)
         tracker = None
+        mirror_tracker = None
         active = None
         last_finished = 0
         latest = OrderedDict()
@@ -108,7 +110,19 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
             def log_message(self, *_):
                 pass
 
+            def trace_stage(self, stage, **values):
+                if getattr(self, "trace_key", None):
+                    print(json.dumps(dict(run_id=self.trace_key[0], frame_id=self.trace_key[1],
+                                          stage=stage, monotonic_ms=time.monotonic_ns()/1e6,
+                                          **values)), flush=True)
+
             def reply(self, status, body, content_type="application/json", extra=None):
+                key = getattr(self, "trace_key", None)
+                if key:
+                    extra = dict(extra or {})
+                    extra.update({"X-Vton-Run": key[0], "X-Vton-Server-Ms":
+                                  round((time.monotonic_ns()-self.trace_start)/1e6, 2)})
+                    self.trace_stage("response_ready", http=status, server_ms=extra["X-Vton-Server-Ms"])
                 self.send_response(status)
                 origin = self.headers.get("Origin")
                 if origin in origins:
@@ -124,7 +138,11 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                 for key, value in (extra or {}).items():
                     self.send_header(key, str(value))
                 self.end_headers()
-                self.wfile.write(body)
+                try:
+                    self.wfile.write(body)
+                    self.trace_stage("sent", http=status)
+                finally:
+                    self.trace_key = None
 
             def do_OPTIONS(self):
                 if not self.allowed_origin():
@@ -134,7 +152,7 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                     b"",
                     extra={
                         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session, X-Vton-Frame-Id, X-Vton-Capture",
+                        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session, X-Vton-Frame-Id, X-Vton-Capture, X-Vton-Debug",
                         "Access-Control-Max-Age": "600",
                         "Access-Control-Allow-Private-Network": "true",
                     },
@@ -151,6 +169,8 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                             "engine": "T13-2 CPU",
                             "rack_renderer": "articulated",
                             "temporal": temporal,
+                            "sleeve_recovery": sleeve_recovery,
+                            "mirror_arm_check": mirror_arm_check,
                             "debug": debug_mode,
                             "garments": sorted(garments),
                         }
@@ -158,6 +178,13 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                 )
 
             def do_POST(self):
+                self.trace_key = None
+                run = self.headers.get("X-Vton-Debug", "")
+                fid = self.headers.get("X-Vton-Frame-Id", "")
+                if re.fullmatch(r"[0-9a-f-]{36}", run) and re.fullmatch(r"[1-9][0-9]{0,14}", fid):
+                    self.trace_key = (run, int(fid))
+                    self.trace_start = time.monotonic_ns()
+                    self.trace_stage("received")
                 if not self.allowed_origin():
                     return self.reply(403, b"{}")
                 key = self.path.removeprefix("/frame/")
@@ -203,7 +230,9 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                             latest.move_to_end(identity)
                             if len(latest) > 64:
                                 latest.popitem(last=False)
+                        self.trace_stage("compute_start")
                         shown, row = self.render(payload, identity, fid, capture)
+                        self.trace_stage("compute_end", reason=row["reason"], compute_ms=row["compute_ms"])
                     finally:
                         busy.release()
                     headers = {
@@ -215,6 +244,9 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                         "X-VTON-Reason": row["reason"],
                         "X-VTON-Ms": round(row["compute_ms"]),
                     }
+                    if row.get("runtime_trace") is not None:
+                        headers["X-Vton-Trace"] = json.dumps(row["runtime_trace"], separators=(",", ":"))
+                        headers["Access-Control-Expose-Headers"] += ", X-Vton-Trace, X-Vton-Server-Ms, X-Vton-Run"
                     if "frame_id" in row:
                         headers["X-VTON-Frame-Id"] = row["frame_id"]
                     # The browser already has the original video.
@@ -242,7 +274,7 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                     self.reply(500, b'{"error":"Frame processing failed"}')
 
             def render(self, payload, identity, fid, capture):
-                nonlocal timestamp, frame_id, tracker, active, last_finished
+                nonlocal timestamp, frame_id, tracker, mirror_tracker, active, last_finished
                 key, _session = identity
                 bgr = cv2.imdecode(np.frombuffer(payload, np.uint8), cv2.IMREAD_COLOR)
                 if bgr is None:
@@ -264,6 +296,9 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                             if tracker is not None:
                                 tracker.close()
                                 tracker = None
+                            if mirror_tracker is not None:
+                                mirror_tracker.close()
+                                mirror_tracker = None
                             motion.reset()
                             # VIDEO tracking has its own history beyond Motion.
                             vision = mp.tasks.vision
@@ -280,8 +315,14 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                                     min_pose_detection_confidence=0.5,
                                     min_pose_presence_confidence=0.5,
                                     min_tracking_confidence=0.5,
+                                    output_segmentation_masks=sleeve_recovery,
                                 )
                             )
+                            if mirror_arm_check:
+                                mirror_tracker = vision.PoseLandmarker.create_from_options(
+                                    vision.PoseLandmarkerOptions(
+                                        base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
+                                        running_mode=vision.RunningMode.VIDEO))
                             active = (identity, aspect)
                         return render_garment(
                             renderer,
@@ -295,6 +336,9 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
                             motion,
                             identity,
                             debug_mode,
+                            runtime_trace={"continuity": True} if self.trace_key else None,
+                            mirror_detector=mirror_tracker,
+                            use_person_mask=sleeve_recovery,
                             frame_id=int(fid) if fid else timestamp,
                             capture_ms=int(capture) if capture else timestamp,
                         )
@@ -327,6 +371,8 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1"):
             except KeyboardInterrupt:
                 pass
             finally:
+                if mirror_tracker is not None:
+                    mirror_tracker.close()
                 if tracker is not None:
                     tracker.close()
         return {}
@@ -349,6 +395,10 @@ if __name__ == "__main__":
         choices=DEBUG_MODES,
         help="Show one diagnostic instead of the fitted image",
     )
+    parser.add_argument("--sleeve-recovery", action="store_true",
+                        default=os.environ.get("VTON_SLEEVE_RECOVERY") == "1")
+    parser.add_argument("--mirror-arm-check", action="store_true",
+                        default=os.environ.get("VTON_MIRROR_ARM_CHECK") == "1")
     args = parser.parse_args()
     serve(
         args.port,
@@ -364,4 +414,6 @@ if __name__ == "__main__":
         args.debug,
         temporal=not args.no_temporal,
         host=args.host,
+        sleeve_recovery=args.sleeve_recovery,
+        mirror_arm_check=args.mirror_arm_check,
     )

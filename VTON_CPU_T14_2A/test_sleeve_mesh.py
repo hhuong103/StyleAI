@@ -4,7 +4,8 @@ import unittest
 
 import cv2
 import numpy as np
-from articulated import DEBUG_MODES, Garment, debug_view, dress
+from types import SimpleNamespace
+from articulated import alternate_arms, DEBUG_MODES, Garment, debug_view, dress
 from sleeve_mesh import REFERENCE, build_strips, check_strip
 from web_server import RACK, rack_assets
 
@@ -51,6 +52,31 @@ def marked(short=False):
 
 
 class SleeveTests(unittest.TestCase):
+    def test_mirror_fallback_is_anatomical_and_independent(self):
+        pose = np.full((33,2), 150, np.float32)
+        pose[[12,14,16]] = [(100,130),(90,150),(92,145)]
+        pose[[11,13,15]] = [(200,130),(205,90),(210,50)]
+        mirrored = [SimpleNamespace(x=0.5,y=0.5,visibility=0.0) for _ in pose]
+        for i,(x,y) in zip((11,13,15), [(102,132),(90,100),(78,52)]):
+            mirrored[i] = SimpleNamespace(x=1-x/320,y=y/240,visibility=0.9)
+        arms = alternate_arms(pose, np.ones(33), [mirrored], (240,320), 100,130)
+        self.assertEqual(set(arms), {12})
+        np.testing.assert_allclose(arms[12][-1], [78,52], atol=0.001)
+        mirrored[15].visibility = 0.1
+        self.assertFalse(alternate_arms(pose, np.ones(33), [mirrored], (240,320), 100,130))
+
+    def test_extended_cuff_across_horizontal(self):
+        for side in (1, -1):
+            for degrees in (-45, -5, 0, 5, 45):
+                angle = np.deg2rad(degrees)
+                axis = np.array([-side*np.cos(angle), -np.sin(angle)])
+                joints = np.float32([np.array([190, 170]) + axis*n for n in (0, 65, 132)])
+                strips = build_strips(joints, side, 100, 130, False, [], cuff_at_wrist=True)
+                self.assertEqual(len(strips), 2)
+                cuff = strips[-1][0][4]
+                self.assertGreater((cuff - joints[1]) @ axis, 0)
+                np.testing.assert_allclose(cuff, joints[2], atol=0.001)
+
     def test_pose_matrix(self):
         for short in (False, True):
             for name in POSES:

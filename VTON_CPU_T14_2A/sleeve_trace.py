@@ -62,9 +62,12 @@ def collect(d, garment, composite):
         return result
 
     pose = d["pose"] + [x, y]
-    layers = {"rgb": frame, "composite": composite.copy(), "pose": frame.copy()}
+    layers = {"rgb": frame, "composite": composite.copy(), "pose": frame.copy(),
+              "pose_raw": frame.copy(), "pose_stabilized": frame.copy()}
+    cv2.rectangle(layers["pose_stabilized"], (x, y), (r - 1, b - 1), (255, 255, 0), 1)
     for key in ("semantic", "hands", "protection", "alpha"):
         layers[key] = expand(d[key])
+    layers["body_only"] = expand(d["body_only"])
     summary = {
         "frame_id": d["frame_id"],
         "timestamp_ms": d["timestamp_ms"],
@@ -87,17 +90,28 @@ def collect(d, garment, composite):
         ).tolist(),
         "visibility": d["input_visibility"].tolist(),
         "arms": {},
+        "protected_rgb_changed_px": int(np.count_nonzero(
+            np.any(frame != composite, axis=2) & layers["protection"]
+        )),
     }
     blank = np.zeros(shape, bool)
     for index, label in enumerate(("right", "left")):
         s = 12 - index
         ids = [s, s + 2, s + 4]
         joints = pose[ids]
+        raw_joints = d["input_pose"][ids]
+        color = (255, 165, 20) if index else (0, 240, 200)
+        for canvas, points in ((layers["pose_raw"], raw_joints),
+                               (layers["pose_stabilized"], joints)):
+            if np.isfinite(points).all():
+                cv2.polylines(canvas, [np.rint(points).astype(np.int32)], False, color, 2)
+                for joint in points:
+                    cv2.circle(canvas, tuple(np.rint(joint).astype(int)), 4, color, -1)
         cv2.polylines(
             layers["pose"],
             [np.rint(joints).astype(np.int32)],
             False,
-            (255, 165, 20) if index else (0, 240, 200),
+            color,
             2,
         )
         trace = d["traces"].get(label)
@@ -149,8 +163,24 @@ def collect(d, garment, composite):
         for key, a in zip(STAGES, stages, strict=True):
             counts[key] = int(np.count_nonzero(a >= 0.5))
             layers[label + "_" + key] = a
+        losses = {f"{a}_to_{b}": int(np.count_nonzero(
+            (stages[i] >= 0.5) & (stages[i + 1] < 0.5)))
+            for i, (a, b) in enumerate(zip(STAGES, STAGES[1:]))}
         layers[label + "_rgba"] = raw
         layers[label + "_mesh"] = target
+        cuff = np.mean(strips[-1][3:6], axis=0) + [x, y] if strips else None
+        direction = None
+        if cuff is not None and np.isfinite(joints).all():
+            forearm = joints[2] - joints[1]
+            rendered = cuff - joints[1]
+            lengths = [float(np.linalg.norm(v)) for v in (forearm, rendered)]
+            if min(lengths) >= 2:
+                direction = {"angle_degrees": angle(forearm, rendered),
+                             "dot": float(forearm @ rendered / (lengths[0] * lengths[1])),
+                             "wrist_to_cuff_px": float(np.linalg.norm(joints[2] - cuff))}
+            cv2.circle(target, tuple(np.rint(cuff).astype(int)), 5, (255, 0, 255), -1)
+            cv2.line(target, tuple(np.rint(joints[1]).astype(int)),
+                     tuple(np.rint(cuff).astype(int)), (255, 0, 255), 1)
         # Show the unwarped sleeve in its own UV coordinates on a camera-sized canvas.
         src = np.zeros_like(frame)
         sh, sw = shape
@@ -202,5 +232,13 @@ def collect(d, garment, composite):
             "reasons": reasons,
             "triangle_checks": d["checks"][label],
             "pixels": counts,
+            "lost_px": losses,
+            "roi_outside_px": d["counts"].get(label, {}).get("roi_loss", 0),
+            "raw_joint_outside_frame": [bool(not (0 <= px < shape[1] and 0 <= py < shape[0]))
+                                        for px, py in raw_joints],
+            "target_cuff_xy": cuff.tolist() if cuff is not None else None,
+            "forearm_direction": direction,
+            "protected_sleeve_positive_px": int(np.count_nonzero(
+                (final >= 0.5) & layers["protection"])),
         }
     d.update(layers=layers, summary=summary)
