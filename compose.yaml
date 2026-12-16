@@ -135,6 +135,9 @@ services:
   vton-cpu:
     build:
       context: VTON_CPU_T14_2A
+    # Keep tabs opened before the /vton migration working until they reload.
+    ports:
+      - "127.0.0.1:8765:8765"
     volumes:
       - ./apps/web/public/images/try-on/hanging:/app/apps/web/public/images/try-on/hanging:ro
     healthcheck:

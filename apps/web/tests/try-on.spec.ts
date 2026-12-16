@@ -108,6 +108,7 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
   page,
 }) => {
   let tokenRequests = 0;
+  let failedFrames = 0;
   page.on("request", (request) => {
     if (request.url().includes("/live-try-on/token")) tokenRequests++;
   });
@@ -132,8 +133,9 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
       },
     });
   });
-  await page.route("**/vton/frame/**", (route) =>
-    route.fulfill({
+  await page.route("**/vton/frame/**", (route) => {
+    if (failedFrames++ === 0) return route.abort("failed");
+    return route.fulfill({
       headers: {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Headers":
@@ -148,8 +150,8 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
       },
       contentType: "image/jpeg",
       body: route.request().postDataBuffer() ?? Buffer.alloc(0),
-    }),
-  );
+    });
+  });
   await page.goto("/try-on");
   await page
     .getByRole("button", { name: "Women’s Clothing", exact: true })
@@ -169,6 +171,7 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
   const room = page.getByRole("region", { name: "Thử áo trực tiếp" });
   await expect(room.getByRole("status")).toContainText("Đang thử áo");
   expect(await calls()).toBe(1);
+  expect(failedFrames).toBeGreaterThan(1);
   await page.getByRole("button", { name: "Tắt camera" }).click();
   await expect(room).toHaveCount(0);
   await expect

@@ -46,7 +46,7 @@ Mở URL `APP_ORIGIN` trong `.env` (mặc định **http://localhost:3000**), t�
 
 Nếu cổng 3000 đã được ứng dụng khác dùng, đặt `WEB_PORT` thành một cổng trống và đổi `APP_ORIGIN` tương ứng, ví dụ `WEB_PORT=3002` cùng `APP_ORIGIN=http://localhost:3002`, rồi chạy lại `docker compose up -d`. Hai giá trị phải khớp nhau để kiểm tra Origin/CSRF hoạt động đúng. Cổng proxy luôn chỉ bind loopback `127.0.0.1`.
 
-Virtual Try-On webcam dùng dịch vụ `vton-cpu` trong Compose. Khi mở `/try-on`, trình duyệt gửi khung hình qua `/vton/frame/...` cùng địa chỉ với website; container xử lý ảnh tự khởi động lại theo chính sách `restart: unless-stopped`. Kiểm tra `http://localhost:3000/vton/health` (hoặc cổng `WEB_PORT`) nếu cần xác nhận các mẫu áo đã được nạp. Khi chạy Next.js ở chế độ dev ngoài Docker, khởi động bridge bằng `scripts/start-vton-cpu.ps1 -Background`; đường `/vton` được Next.js chuyển tiếp tới bridge. Có thể đặt `VTON_INTERNAL_URL` nếu bridge chạy ở địa chỉ khác.
+Virtual Try-On webcam dùng dịch vụ `vton-cpu` trong Compose. Khi mở `/try-on`, trình duyệt gửi khung hình qua `/vton/frame/...` cùng địa chỉ với website; container xử lý ảnh tự khởi động lại theo chính sách `restart: unless-stopped`. Cổng `127.0.0.1:8765` cũng được giữ cho các tab đã mở trước khi chuyển sang `/vton`; hãy tải lại tab để nhận phiên bản mới. Kiểm tra `http://localhost:3000/vton/health` (hoặc cổng `WEB_PORT`) nếu cần xác nhận các mẫu áo đã được nạp. Khi chạy Next.js ở chế độ dev ngoài Docker, khởi động bridge bằng `scripts/start-vton-cpu.ps1 -Background`; đường `/vton` được Next.js chuyển tiếp tới bridge. Có thể đặt `VTON_INTERNAL_URL` nếu bridge chạy ở địa chỉ khác.
 
 Để bật **Sign in with Google**:
 

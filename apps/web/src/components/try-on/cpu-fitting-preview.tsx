@@ -104,8 +104,11 @@ export function CPUFittingPreview({
       let slow = 0,
         fast = 0,
         misses = 0;
+      let connectionFailures = 0;
+      let stage = "capture";
       try {
         while (!signal.aborted) {
+          stage = "camera frame";
           const current = version || player.currentTime;
           if (document.hidden || current === last || player.readyState < 2) {
             await new Promise((resolve) =>
@@ -130,27 +133,54 @@ export function CPUFittingPreview({
             input.width = w;
             input.height = h;
           }
+          stage = "drawImage";
           context.drawImage(player, 0, 0, w, h);
+          stage = "toBlob";
           const jpeg = await new Promise<Blob | null>((resolve) =>
             input.toBlob(resolve, "image/jpeg", 0.85),
           );
           if (signal.aborted) return;
           if (stale()) continue;
           if (!jpeg) return fail("Không đọc được hình ảnh từ camera.");
-          const response = await fetch(
-            bridge + "/frame/" + encodeURIComponent(garment),
-            {
-              method: "POST",
-              headers: {
-                Accept: "image/jpeg",
-                "X-Vton-Session": owner,
-                "X-Vton-Frame-Id": String(frame),
-                "X-Vton-Capture": capture,
+          stage = "fetch";
+          let response: Response;
+          try {
+            response = await fetch(
+              bridge + "/frame/" + encodeURIComponent(garment),
+              {
+                method: "POST",
+                headers: {
+                  Accept: "image/jpeg",
+                  "X-Vton-Session": owner,
+                  "X-Vton-Frame-Id": String(frame),
+                  "X-Vton-Capture": capture,
+                },
+                body: jpeg,
+                signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
               },
-              body: jpeg,
-              signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-            },
-          );
+            );
+            connectionFailures = 0;
+          } catch (cause) {
+            if (signal.aborted) return;
+            if (owner !== session || document.hidden) continue;
+            console.error("VTON frame request failed", cause);
+            setRendered(false);
+            setStatus("Đang kết nối lại dịch vụ thử áo…");
+            last = -1;
+            if (++connectionFailures >= 6) {
+              fail(
+                "Không kết nối được dịch vụ thử áo. Hãy tải lại trang rồi thử lại.",
+              );
+              return;
+            }
+            await new Promise((resolve) =>
+              setTimeout(
+                resolve,
+                Math.min(2000, 250 * 2 ** (connectionFailures - 1)),
+              ),
+            );
+            continue;
+          }
           if (stale() || response.status === 409) {
             await response.body?.cancel();
             continue;
@@ -176,9 +206,11 @@ export function CPUFittingPreview({
             await response.body?.cancel();
             continue;
           }
+          stage = "response";
           const ready = response.headers.get("X-VTON-Rendered") === "true";
           if (signal.aborted) return;
           if (ready) {
+            stage = "decode";
             const bitmap = await createImageBitmap(await response.blob());
             if (stale()) {
               bitmap.close();
@@ -196,6 +228,7 @@ export function CPUFittingPreview({
             canvas.dataset.sessionId = owner;
             canvas.dataset.garmentId = garment;
             canvas.dataset.captureMs = capture;
+            stage = "display";
             draw.drawImage(bitmap, 0, 0);
             const now = performance.now();
             if (start >= since && !document.hidden) {
@@ -233,8 +266,12 @@ export function CPUFittingPreview({
               : "Giữ vai, hông và hai tay trong khung hình.",
           );
         }
-      } catch {
-        fail("Không kết nối được dịch vụ thử áo trên máy này.");
+      } catch (cause) {
+        if (signal.aborted) return;
+        console.error("VTON preview failed", stage, cause);
+        fail(
+          "Không xử lý được khung hình camera. Hãy tải lại trang rồi thử lại.",
+        );
       }
     }
     // Strict Mode cleans up its first effect before this microtask runs.
