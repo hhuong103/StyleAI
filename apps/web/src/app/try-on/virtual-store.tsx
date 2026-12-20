@@ -10,7 +10,12 @@ import {
 } from "react";
 import { ArrowLeft, ArrowRight, Camera, X } from "lucide-react";
 import { CPUFittingPreview } from "@/components/try-on/cpu-fitting-preview";
-import { clothing, womensJackets } from "./rack-collection";
+import {
+  clothing,
+  womensJackets,
+  previewClothing,
+  previewWomen,
+} from "./rack-collection";
 import styles from "./virtual-store.module.css";
 
 const sections = ["Store", "Clothing", "Women", "Bags", "Shoes"] as const;
@@ -105,17 +110,32 @@ function Shelf({
   );
 }
 
+const racks = {
+  shop: { Clothing: clothing, Women: womensJackets },
+  preview: { Clothing: previewClothing, Women: previewWomen },
+};
+
 export function VirtualStore() {
   const [section, setSection] = useState<Section>("Clothing");
-  const [selections, setSelections] = useState({ Clothing: 0, Women: 0 });
+  const [mode, setMode] = useState<keyof typeof racks>("shop");
+  const [selections, setSelections] = useState({
+    shop: { Clothing: 0, Women: 0 },
+    preview: { Clothing: 0, Women: 0 },
+  });
   const collection = section === "Women" ? "Women" : "Clothing";
-  const garments = collection === "Women" ? womensJackets : clothing;
-  const selected = selections[collection];
-  function setSelected(value: number | ((index: number) => number)) {
+  const garments = racks[mode][collection];
+  const selected = selections[mode][collection];
+  function setSelected(
+    value: number | ((index: number) => number),
+    kind: "Clothing" | "Women" = collection,
+  ) {
     setSelections((previous) => ({
       ...previous,
-      [collection]:
-        typeof value === "function" ? value(previous[collection]) : value,
+      [mode]: {
+        ...previous[mode],
+        [kind]:
+          typeof value === "function" ? value(previous[mode][kind]) : value,
+      },
     }));
   }
   const [panel, setPanel] = useState<Panel>(null);
@@ -152,13 +172,8 @@ export function VirtualStore() {
   }
 
   function renderCollection(kind: "Clothing" | "Women") {
-    const garments = kind === "Women" ? womensJackets : clothing;
-    const selected = selections[kind];
-    const product = garments[selected];
-    const setSelected = (index: number) =>
-      setSelections((previous) => ({ ...previous, [kind]: index }));
-    const step = (delta: number) =>
-      setSelected((selected + delta + garments.length) % garments.length);
+    const garments = racks[mode][kind];
+    const selected = selections[mode][kind];
     return (
       <>
         <div
@@ -246,7 +261,9 @@ export function VirtualStore() {
                 }
                 aria-pressed={offset === 0}
                 onClick={() =>
-                  offset === 0 ? setPanel("product") : setSelected(garmentIndex)
+                  offset === 0
+                    ? setPanel("product")
+                    : setSelected(garmentIndex, kind)
                 }
               >
                 <img
@@ -276,7 +293,7 @@ export function VirtualStore() {
               className={styles.catalogButton}
               onClick={() => setPanel("womenCatalog")}
             >
-              View all {womensJackets.length}
+              View all {garments.length}
             </button>
           )}
         </header>
@@ -287,6 +304,26 @@ export function VirtualStore() {
           className={styles.scene}
           style={{ "--direction": direction } as CSSProperties}
         >
+          {(section === "Clothing" || section === "Women") && (
+            <div
+              className={styles.rackSwitch}
+              role="group"
+              aria-label="Collection"
+            >
+              {(["shop", "preview"] as const).map((option) => (
+                <button
+                  key={option}
+                  aria-pressed={mode === option}
+                  onClick={() => {
+                    setHovered(null);
+                    setMode(option);
+                  }}
+                >
+                  {option === "shop" ? "Shop collection" : "Try-on only"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className={styles.wall} aria-hidden="true" />
           <div className={styles.floor} aria-hidden="true" />
           <svg
@@ -318,11 +355,6 @@ export function VirtualStore() {
                     aria-hidden={collection !== kind}
                   >
                     <div className={styles.wallLight} aria-hidden="true" />
-                    <span className={styles.departmentSign}>
-                      {kind === "Women"
-                        ? "WOMEN’S COLLECTION"
-                        : "MEN’S COLLECTION"}
-                    </span>
                     {renderCollection(kind)}
                   </div>
                 ))}
@@ -451,7 +483,7 @@ export function VirtualStore() {
         >
           {panel === "womenCatalog" && (
             <ul className={styles.catalogGrid}>
-              {womensJackets.map((garment, index) => (
+              {garments.map((garment, index) => (
                 <li key={garment.id}>
                   <button
                     onClick={() => {
@@ -482,7 +514,20 @@ export function VirtualStore() {
           {panel === "product" && (
             <div className={styles.productDetail}>
               <img src={product.frontImage!} alt={product.name} />
+              <p>
+                <strong>Color</strong> · {product.color}
+              </p>
               <p>{product.description}</p>
+              {product.shoppingUrl && (
+                <a
+                  className={styles.shopLink}
+                  href={product.shoppingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Shop at Colorful Standard ↗
+                </a>
+              )}
               <button
                 className={styles.primary}
                 onClick={() => setPanel("try")}

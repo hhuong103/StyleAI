@@ -22,6 +22,7 @@ export function CPUFittingPreview({
   const [rendered, setRendered] = useState(false);
   const [metrics, setMetrics] = useState("");
 
+  const view = useRef<HTMLSelectElement>(null);
   const [debug, setDebug] = useState(false);
   const [measuring, setMeasuring] = useState(false);
   const [info, setInfo] = useState("");
@@ -41,6 +42,8 @@ export function CPUFittingPreview({
     )
       switched.recorder.event("display", switched.frame, {
         status: "raw",
+        try_on: true,
+        branch: "live_video",
         reason: switched.reason,
       });
     rawSwitch.current = null;
@@ -191,7 +194,12 @@ export function CPUFittingPreview({
             id = frame,
           ) => {
             if (!run || run !== traceRef.current) return;
-            run.recorder.event(step, id, { status, reason, ...details });
+            run.recorder.event(step, id, {
+              status,
+              reason,
+              try_on: true,
+              ...details,
+            });
             Object.assign(observed.current, {
               capture: frame,
               status: step + " " + status,
@@ -239,7 +247,12 @@ export function CPUFittingPreview({
                 method: "POST",
                 headers: {
                   Accept: "image/jpeg",
-                  ...(run ? { "X-Vton-Debug": run.id } : {}),
+                  ...(run
+                    ? {
+                        "X-Vton-Debug": run.id,
+                        "X-Vton-View": view.current?.value ?? "off",
+                      }
+                    : {}),
                   "X-Vton-Session": owner,
                   "X-Vton-Frame-Id": String(frame),
                   "X-Vton-Capture": capture,
@@ -447,6 +460,19 @@ export function CPUFittingPreview({
       </div>
       {debug && (
         <aside aria-label="Runtime diagnostics">
+          <label>
+            Chẩn đoán D3 khi đo
+            <select ref={view} defaultValue="axes">
+              <option value="off">Ảnh ghép bình thường</option>
+              <option value="axes">Trục tay trên ảnh ghép</option>
+              <option value="body">Chỉ thân áo</option>
+              <option value="left">Ống trái màn hình</option>
+              <option value="right">Ống phải màn hình</option>
+            </select>
+          </label>
+          <small>
+            Cam · mốc gốc | Xanh · mốc sử dụng | Dấu cộng hồng · tâm bo
+          </small>
           <output>{info || "DEBUG · Chưa đo"}</output>
           <div>
             {measuring ? (
@@ -505,7 +531,17 @@ export function CPUFittingPreview({
             Thử lại
           </button>
         )}
-        <button onClick={onClose}>{error ? "Đóng" : "Tắt camera"}</button>
+        <button
+          onClick={() => {
+            traceRef.current?.recorder.event("mark", undefined, {
+              try_on: false,
+              branch: "manual_stop",
+            });
+            onClose();
+          }}
+        >
+          {error ? "Đóng" : "Tắt camera"}
+        </button>
       </div>
     </section>
   );

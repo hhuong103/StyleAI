@@ -178,15 +178,30 @@
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 0, #fff9, transparent 70%);
 }
-.departmentSign {
+.rackSwitch {
   position: absolute;
-  top: 8%;
+  z-index: 2;
   left: 50%;
-  transform: translateX(-50%);
-  font-size: 9px;
-  letter-spacing: 3px;
+  top: 12%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  padding: 4px;
+  border-radius: 30px;
+  background: #ffffffb8;
+  box-shadow: 0 1px 5px #222b2512;
+}
+.rackSwitch button {
   white-space: nowrap;
-  color: #647172;
+  font-size: 12px;
+  padding: 9px 16px;
+  color: #334039;
+  border: 0;
+  background: transparent;
+  border-radius: inherit;
+}
+.rackSwitch button[aria-pressed="true"] {
+  background: #23392f;
+  color: white;
 }
 .wardrobeWall .wallBrand {
   top: 14%;
@@ -205,8 +220,7 @@
   transition: opacity 220ms ease;
 }
 .wardrobeWall[inert] .rack,
-.wardrobeWall[inert] .wallBrand,
-.wardrobeWall[inert] .departmentSign {
+.wardrobeWall[inert] .wallBrand {
   opacity: 0;
   visibility: hidden;
   transition:
@@ -393,7 +407,7 @@
 }
 .garment img {
   position: relative;
-  top: -0.5cqw;
+  top: -0.65cqw;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -666,9 +680,11 @@
 .overviewClothing > div {
   display: flex;
   border-top: 0.3cqw solid #333b3c;
-  padding-top: 1cqw;
 }
 .overviewClothing img {
+  position: relative;
+  top: -0.55cqw;
+  object-position: top;
   width: 25%;
   height: 14cqw;
   object-fit: contain;
@@ -861,11 +877,6 @@
   .wardrobeWall .rackControls {
     bottom: 5%;
   }
-  .departmentSign {
-    top: 7%;
-    font-size: 8px;
-    letter-spacing: 2px;
-  }
   .store {
     padding: 6px;
   }
@@ -919,6 +930,9 @@
     transform: translateX(calc(-50% + var(--offset) * 32cqw + var(--shift)))
       perspective(700px) rotateY(var(--turn)) scale(0.88);
     padding-top: 0;
+  }
+  .garment img {
+    top: -1.45cqw;
   }
   .productCaption {
     top: 80%;
@@ -1012,4 +1026,11 @@
   .shelf button {
     transition: none;
   }
+}
+
+.shopLink {
+  display: inline-block;
+  margin-top: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

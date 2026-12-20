@@ -20,11 +20,14 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
     const sequence=Array.isArray(payload)?payload:null;
     const fixture=sequence?sequence[0]:payload;
     const expected=new Map();
+    const views=new Set();
     let count=0, foreignId=null;
     const image=await fs.readFile(require("node:path").resolve("apps/web/public/images/try-on/hanging/camel-trench.png"));
     await page.route("**/vton/frame/**",async route=>{
       const headers=route.request().headers(), id=Number(headers["x-vton-frame-id"]);
       const n=headers["x-vton-debug"]?++count:0;
+      if(n) views.add(headers["x-vton-view"]);
+      else assert(!headers["x-vton-view"]);
       if(n===7)foreignId=id;
       if(n===4)return route.abort("failed");
       const h={"X-Vton-Frame-Id":String(n===6?id-1:id),"X-Vton-Session":headers["x-vton-session"],
@@ -90,6 +93,9 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
       console.log("Displayed",trio.map(g=>[g.id,g.metrics.left.bridge.stages.alpha,
         g.metrics.continuity.pocket.stages.alpha]));
     }
+    assert(views.has("axes"));
+    assert(r.events.some(e=>e.try_on && e.branch==="result_canvas" && e.source_id===e.id));
+    assert(r.events.some(e=>e.try_on && e.branch==="live_video" && e.source_id===null));
     assert.equal(r.invalid_events,0);assert.equal(r.overflow_events,0);
     for(const [step,reason] of [["receive","no_pose"],["display","no_pose"],["drop","stale"],["error","network"],["display","ok"]])
       assert(r.events.some(e=>e.step===step&&e.reason===reason),step+" "+reason);

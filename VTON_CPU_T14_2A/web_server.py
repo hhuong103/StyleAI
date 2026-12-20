@@ -25,6 +25,35 @@ RACK = Path(__file__).resolve().parents[1] / "apps/web/public/images/try-on/hang
 DEBUG_MODES = CROP_MODES + TRACE_MODES
 
 
+class FrameVerifier:
+    """Independent IMAGE inference with the same weights, only on suspect frames."""
+    def __init__(self, mp):
+        self.mp = mp
+        self.detector = None
+
+    def recover(self, image):
+        try:
+            if self.detector is None:
+                vision = self.mp.tasks.vision
+                model = Path(__file__).parent/"replay/models/pose_landmarker_lite.task"
+                self.detector = vision.PoseLandmarker.create_from_options(
+                    vision.PoseLandmarkerOptions(
+                        base_options=self.mp.tasks.BaseOptions(model_asset_path=str(model)),
+                        running_mode=vision.RunningMode.IMAGE,output_segmentation_masks=True))
+            return self.detector.detect(image)
+        except (RuntimeError, ValueError, OSError):
+            return None
+
+    def __call__(self, image):
+        result = self.recover(image)
+        return result.pose_landmarks if result is not None else []
+
+    def close(self):
+        if self.detector is not None:
+            self.detector.close()
+            self.detector = None
+
+
 def rack_assets(path, assets):
     """Prepare the body panel and two sleeves once per showroom garment."""
     reference = assets[0]
@@ -80,6 +109,7 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1", sleev
         timestamp = 0
         busy = Lock()
         motion = Motion(enabled=temporal)
+        verifier = FrameVerifier(mp) if os.getenv("VTON_DIRECTION_CHECK") == "1" else None
         tracker = None
         mirror_tracker = None
         active = None
@@ -152,7 +182,7 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1", sleev
                     b"",
                     extra={
                         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session, X-Vton-Frame-Id, X-Vton-Capture, X-Vton-Debug",
+                        "Access-Control-Allow-Headers": "Content-Type, X-Vton-Session, X-Vton-Frame-Id, X-Vton-Capture, X-Vton-Debug, X-Vton-View",
                         "Access-Control-Max-Age": "600",
                         "Access-Control-Allow-Private-Network": "true",
                     },
@@ -336,8 +366,10 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1", sleev
                             motion,
                             identity,
                             debug_mode,
-                            runtime_trace={"continuity": True} if self.trace_key else None,
-                            mirror_detector=mirror_tracker,
+                            runtime_trace={"continuity": True, "view": self.headers.get("X-Vton-View")
+                                           if self.headers.get("X-Vton-View") in ("axes","body","left","right")
+                                           else "off"} if self.trace_key else None,
+                            mirror_detector=mirror_tracker, verify_pose=verifier,
                             use_person_mask=sleeve_recovery,
                             frame_id=int(fid) if fid else timestamp,
                             capture_ms=int(capture) if capture else timestamp,
@@ -371,6 +403,8 @@ def serve(port, origins, debug_mode=None, temporal=True, host="127.0.0.1", sleev
             except KeyboardInterrupt:
                 pass
             finally:
+                if verifier is not None:
+                    verifier.close()
                 if mirror_tracker is not None:
                     mirror_tracker.close()
                 if tracker is not None:

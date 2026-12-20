@@ -5,10 +5,10 @@ import {
   type Outfit,
   type TryOnSelection,
 } from "../src/lib/clothing-rack";
-import { clothing } from "../src/app/try-on/rack-collection";
+import { clothing, womensJackets } from "../src/app/try-on/rack-collection";
 
-const first = "Summit Down Puffer";
-const second = "Sage Utility Overshirt";
+const first = clothing[0].name;
+const second = clothing[1].name;
 
 function rack(page: Page) {
   return page.getByRole("region", { name: "Clothing rack", exact: true });
@@ -41,9 +41,11 @@ test("showroom keyboard selection, details, department restoration and layout", 
   await expect(details).toBeVisible();
   await expect(details.getByRole("img", { name: second })).toHaveAttribute(
     "src",
-    "/images/try-on/hanging/sage-overshirt.png",
+    clothing[1].frontImage!,
   );
-  await expect(details).toContainText("camera");
+  await expect(
+    details.getByRole("link", { name: "Shop at Colorful Standard" }),
+  ).toHaveAttribute("href", clothing[1].shoppingUrl);
   await expect(
     details.getByRole("button", { name: "Try On Now", exact: true }),
   ).toBeVisible();
@@ -56,12 +58,12 @@ test("showroom keyboard selection, details, department restoration and layout", 
     page.getByRole("region", { name: "Women’s jacket rack" }),
   ).toBeVisible();
   await expect(rack(page)).toHaveCount(0);
-  await expect(selected(page, "Camel Belted Trench")).toHaveAttribute(
+  await expect(selected(page, womensJackets[0].name)).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await page.getByRole("button", { name: "Next garment" }).click();
-  await expect(selected(page, "Rose Bouclé Jacket")).toHaveAttribute(
+  await expect(selected(page, womensJackets[1].name)).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -72,7 +74,7 @@ test("showroom keyboard selection, details, department restoration and layout", 
   await page
     .getByRole("button", { name: "Women’s Clothing", exact: true })
     .click();
-  await expect(selected(page, "Rose Bouclé Jacket")).toHaveAttribute(
+  await expect(selected(page, womensJackets[1].name)).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -145,7 +147,7 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
         "X-Vton-Session": route.request().headers()["x-vton-session"] ?? "",
         "X-Vton-Frame-Id": route.request().headers()["x-vton-frame-id"] ?? "",
         "X-Vton-Capture": route.request().headers()["x-vton-capture"] ?? "",
-        "X-Vton-Garment": "hanging-camel-trench",
+        "X-Vton-Garment": womensJackets[0].id,
         "X-VTON-Rendered": "true",
       },
       contentType: "image/jpeg",
@@ -156,7 +158,7 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
   await page
     .getByRole("button", { name: "Women’s Clothing", exact: true })
     .click();
-  await selected(page, "Camel Belted Trench").click();
+  await selected(page, womensJackets[0].name).click();
   const calls = () =>
     page.evaluate(
       () => (window as unknown as { cameraCalls: number }).cameraCalls,
@@ -164,7 +166,8 @@ test("Try On Now starts the selected coat once and closing releases media", asyn
   expect(await calls()).toBe(0);
   const frame = page.waitForRequest(
     (r) =>
-      r.method() === "POST" && r.url().endsWith("/frame/hanging-camel-trench"),
+      r.method() === "POST" &&
+      r.url().endsWith(`/frame/${womensJackets[0].id}`),
   );
   await page.getByRole("button", { name: "Try On Now" }).click();
   await frame;

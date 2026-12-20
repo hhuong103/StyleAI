@@ -24,8 +24,13 @@ def chain(stages, distance, length, protected, other):
     first = None
     last = None
     for stage,mask in stages.items():
-        row = span(mask,distance,length)
-        row.append(0 if last is None else int((last & ~mask).sum()))
+        # Identical adjacent masks in this band have identical connectivity.
+        # Keep a separate loss column and never reuse across frames or arms.
+        if last is not None and np.array_equal(last,mask):
+            row = row[:6] + [0]
+        else:
+            row = span(mask,distance,length)
+            row.append(0 if last is None else int((last & ~mask).sum()))
         rows[stage] = row
         if first is None and not row[3]:
             first = stage

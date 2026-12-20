@@ -95,17 +95,28 @@ def build_strips(
             candidates.append((joint, end, 0.5, 1.0, 1.0))
         else:
             report.append(("lower_rejected", float(lengths[1])))
-    # A short projected forearm can invert the inner bisector edge.
-    # Retry only a rejected lower strip with the existing folded joint.
+    # Either side of the shared bisector can invert on a tight bend.
+    # Validate both replacement strips before committing the split.
     if retry_joint and len(candidates) == 2 and not folded:
-        state, _ = check_strip(np.vstack((joint, end)), side, scale)
+        state, _ = check_strip(np.vstack((start, joint)), side, scale)
+        if state == "ok":
+            state, _ = check_strip(np.vstack((joint, end)), side, scale)
         if state in ("stretch", "flipped", "degenerate"):
-            a = section(elbow + 0.17 * radius * upper, n0, 0.25 * radius)
-            b = section(elbow - 0.17 * radius * lower, n1, 0.25 * radius)
-            if all(check_strip(np.vstack(pair), side, scale)[0] == "ok"
-                   for pair in ((start, joint), (start, a), (b, end))):
-                report.append(("split_" + state, 0.0))
-                candidates = [(start, a, 0., .5, 1.), (b, end, .5, 1., 1.)]
+            # A short projection has less room for an oblique cross section.
+            # Bias the common seam towards its normal, keeping both centres
+            # and the UV boundary fixed. Fall back to the validated overlap.
+            seam = n0 / np.sqrt(lengths[0]) + n1 / np.sqrt(lengths[1])
+            shared = section(elbow, seam / np.linalg.norm(seam), .25 * radius)
+            for kind,a,b in (
+                ("shared",shared,shared),
+                ("split",section(elbow + .17*radius*upper,n0,.25*radius),
+                         section(elbow - .17*radius*lower,n1,.25*radius)),
+            ):
+                if all(check_strip(np.vstack(pair), side, scale)[0] == "ok"
+                       for pair in ((start, a), (b, end))):
+                    report.append((kind+"_"+state,0.0))
+                    candidates = [(start, a, 0., .5, 1.), (b, end, .5, 1., 1.)]
+                    break
     strips = []
     for a, b, v0, v1, fraction in candidates:
         points = np.vstack((a, b)).astype(np.float32)
@@ -119,7 +130,7 @@ def build_strips(
     return strips
 
 
-def paint_strip(layer, fabric, points, uv, clothing, body, x, side, front, trace=None, core=None, local_depth=None):
+def paint_strip(layer, fabric, points, uv, clothing, body, x, side, front, trace=None, core=None, local_depth=None, forearm_z=None):
     """Rasterize one continuous UV map. Only one layer owns each output pixel."""
     h, w = layer.shape[:2]
     lo = np.maximum(0, np.floor(points.min(0)).astype(int))
@@ -154,26 +165,43 @@ def paint_strip(layer, fabric, points, uv, clothing, body, x, side, front, trace
             trace["lower_support"][roi] = inside
         trace["raw"][roi] |= owners > 0
         trace["supported"][roi] |= inside
-    if not front:
-        allowed = ~body[roi] | (-side * x[roi] >= 0.44)
-        if local_depth is not None:
-            # Compare only the clothing-supported core crossing the torso.
-            ys, xs = np.nonzero(inside & ~allowed & local_depth[2][roi] & (outer < .68))
-            if len(ys):
-                (sr, sl, hr, hl, elbow, wrist), y, _ = local_depth
-                t = np.clip(y[roi][ys,xs],0,1)
-                u = np.clip(x[roi][ys,xs]+.5,0,1)
-                shoulders = sr + (sl-sr)*u
-                hips = hr + (hl-hr)*u
-                torso_z = shoulders + (hips-shoulders)*t
-                v = np.clip(2*atlas[ys,xs,1]-1,0,1)
-                nearer = elbow + (wrist-elbow)*v < torso_z - .025
-                allowed[ys,xs] = nearer
-                if trace is not None:
-                    trace["depth_promoted"] = int(nearer.sum())
-        inside &= allowed
-    else:
-        inside &= ~body[roi] | (-side * x[roi] >= 0.44) | (outer < 0.68)
+    allowed = ~body[roi] | (-side * x[roi] >= .44)
+    middle = outer < .68
+    if local_depth is not None:
+        # Keep the existing draw order in the depth uncertainty band.
+        (sr, sl, hr, hl, elbow, wrist), y, evidence = local_depth
+        reliable = inside & middle & evidence[roi]
+        z = elbow + (wrist-elbow)*np.clip(2*atlas[:,:,1]-1,0,1)
+        ys, xs = np.nonzero(reliable & ~allowed)
+        t = np.clip(y[roi][ys,xs],0,1)
+        u = np.clip(x[roi][ys,xs]+.5,0,1)
+        shoulders = sr + (sl-sr)*u
+        hips = hr + (hl-hr)*u
+        torso_z = shoulders + (hips-shoulders)*t
+        if front:
+            behind = z[ys,xs] > torso_z + .025
+            inside[ys[behind],xs[behind]] = False
+            if trace is not None:
+                trace["depth_behind_body"] = int(behind.sum())
+        else:
+            nearer = z[ys,xs] < torso_z - .025
+            allowed[ys,xs] = nearer
+            if trace is not None:
+                trace["depth_promoted"] = int(nearer.sum())
+    if front:
+        allowed |= middle
+    inside &= allowed
+    if forearm_z is not None:
+        stored = forearm_z[roi]
+        if local_depth is None:
+            # An intervening upper arm replaces the previous owner.
+            stored[inside] = np.inf
+        else:
+            behind = inside & reliable & (z > stored + .025)
+            inside &= ~behind
+            stored[inside & reliable] = z[inside & reliable]
+            if trace is not None:
+                trace["depth_behind_arm"] = int(behind.sum())
     if not np.any(inside):
         return
     if core is not None:

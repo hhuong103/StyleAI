@@ -154,6 +154,10 @@ class Motion:
         self.reset()
 
     def reset(self):
+        self.direction = {}
+        self.direction_gray = {}
+        self.direction_stamp = {}
+        self.last_gray = None
         self.last_scale = None
         self.sleeves = {k: SleeveState() for k in ("left", "right")}
         self.shape = None
@@ -170,6 +174,7 @@ class Motion:
         self.session = None
 
     def update(self, pose, visible, shape, stamp, session, rgb=None):
+        self.last_gray = None
         started = time.perf_counter_ns()
         size = np.array(shape[::-1], np.float32)
         current = pose / size
@@ -269,6 +274,66 @@ def connected(mask, seed, min_area):
     return keep[labels] & (stats[:, cv2.CC_STAT_AREA] >= min_area)[labels]
 
 
+def forearm_seeds(mask, joints, width):
+    """Seed only an existing continuous cloth component spanning both banks."""
+    vector = joints[1]-joints[0]
+    length = np.linalg.norm(vector)
+    result = np.zeros_like(mask)
+    if length < .35*width:
+        return result
+    x,y,w,h = cv2.boundingRect(mask.astype(np.uint8))
+    if not w:
+        return result
+    at = np.s_[y:y+h,x:x+w]
+    yy,xx = np.ogrid[y:y+h,x:x+w]
+    t = ((xx-joints[0,0])*vector[0]+(yy-joints[0,1])*vector[1])/length**2
+    narrow = mask[at] & (t>=0) & (t<=1)
+    _,labels,stats,_ = cv2.connectedComponentsWithStats(narrow.astype(np.uint8))
+    valid = stats[:,cv2.CC_STAT_AREA] >= max(12,int(width**2*.025))
+    valid[0] = False
+    for bank in (t<=.25,t>=.75):
+        valid &= np.bincount(labels[bank],minlength=len(valid)) >= max(8,round(.002*width**2))
+    result[at] = valid[labels]
+    return result
+
+
+def projected_support(arm, measured, width, person, cloth):
+    """Verify foreshortening on the original fabric before wrist exclusion."""
+    length = np.linalg.norm(arm[2]-arm[1])
+    if (not 2 <= length < .35*width or not np.isfinite(measured).all()
+            or np.max(np.linalg.norm(arm[1:]-measured[1:],axis=1))>2):
+        return False
+    h,w = person.shape
+    x,y = np.rint(np.linspace(arm[1],arm[2],16)).astype(int).T
+    if not ((x>=0)&(x<w)&(y>=0)&(y<h)).all():
+        return False
+    return bool(np.all((person[y,x]>.85) & (cloth[y,x]>.70)))
+
+
+def cuff_support(arm, measured, width, person, cloth, hand, hard_guard):
+    """Verify foreshortened fabric beside a distal hand on this frame."""
+    axis = arm[2]-arm[1]
+    length = np.linalg.norm(axis)
+    if (not 2 <= length < .5*width or not np.isfinite(measured).all()
+            or np.max(np.linalg.norm(arm-measured,axis=1))>2):
+        return False
+    normal = np.array([-axis[1],axis[0]]) / length
+    # Stay within the .205-width cuff. Test both sides of the centreline.
+    # Sample the band between the .17 wrist guard and .205 cuff edge.
+    offsets = np.array([0,-.18,-.19,.18,.19])*width
+    samples = np.linspace(arm[1],arm[2],16)[:,None,:]+offsets[None,:,None]*normal
+    x,y = np.rint(samples).astype(int).transpose(2,0,1)
+    h,w = person.shape
+    if not ((x>=0)&(x<w)&(y>=0)&(y<h)).all():
+        return False
+    fabric = (person[y,x]>.85)&(cloth[y,x]>.70)&~hard_guard[y,x]
+    palm = hand[y,x]
+    if not (fabric[:8,0] & ~palm[:8,0]).all() or not palm[-1,0]:
+        return False
+    bands = (fabric[:,1:] & ~palm[:,1:]).all(axis=0)
+    return bool(bands[:2].all() or bands[2:].all())
+
+
 def supported_segment(a, b, support, width, hand=None):
     """Require a continuous visible limb before using a weak landmark."""
     h, w = support.shape
@@ -335,6 +400,7 @@ def bridge_forearm(rgb, conf, person, lower, foreground, blocked, joints, width)
         return 0
     color = np.median(rgb[at][trusted],axis=0)
     matches = cv2.inRange(rgb[at],tuple(color-28),tuple(color+28)) > 0
+    original = anchors.copy()
     anchors &= matches
     yy,xx = np.mgrid[y:y+h,x:x+w]
     along = np.rint(((xx-joints[0,0])*axis[0] + (yy-joints[0,1])*axis[1])/length).astype(int)
@@ -352,10 +418,61 @@ def bridge_forearm(rgb, conf, person, lower, foreground, blocked, joints, width)
             extra = uncertain[at] & (along>=a) & (along<=b) & np.isin(labels,both) & ~fg
             fg |= extra
             total += int(extra.sum())
+    # On two-tone fabric the arm-wide median can exclude both ends of
+    # a gap. Require matching trusted patches directly on BOTH banks.
+    if (trusted & ~matches).any() and (uncertain[at] & ~fg).any():
+        bins,counts = np.unique(along[original],return_counts=True)
+        bins = bins[counts >= max(2,round(width*.045))]
+        for i in np.flatnonzero((np.diff(bins)>1) & (np.diff(bins)<=min(.32*width,.42*length))):
+            a,b = bins[i:i+2]
+            near = trusted & (along>=a-2) & (along<=a)
+            far = trusted & (along>=b) & (along<=b+2)
+            if min(near.sum(),far.sum()) < max(8,round(.002*width**2)):
+                continue
+            first,last = (np.median(rgb[at][bank],axis=0) for bank in (near,far))
+            if np.max(abs(first-last)) > 28:
+                continue
+            local = cv2.inRange(rgb[at],tuple(np.maximum(first,last)-28),
+                                tuple(np.minimum(first,last)+28)) > 0
+            gap = uncertain[at] & (along>a) & (along<b)
+            _,labels = cv2.connectedComponents((local & (near|far|gap)).astype(np.uint8))
+            both = np.intersect1d(labels[near & local],labels[far & local])
+            if both.size:
+                extra = gap & local & np.isin(labels,both) & ~fg
+                fg |= extra
+                total += int(extra.sum())
+    # A diagonal cut can leave every axial bin populated. Look for short
+    # continuous runs between distinct trusted patches on the dominant axis.
+    if (uncertain[at] & ~fg).any():
+        banks = trusted & (fabric > .70)
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(banks.astype(np.uint8))
+        if count > 2:
+            sizes = stats[:,cv2.CC_STAT_AREA]
+            labels[sizes[labels] < max(8,.002*width**2)] = 0
+            gap = uncertain[at] & ~fg
+            colors = rgb[at].astype(np.int16)
+            vertical = abs(axis[1]) > abs(axis[0])
+            if vertical:
+                gap, labels = gap.T, labels.T
+                colors = colors.transpose(1,0,2)
+            edges = np.diff(np.pad(gap.astype(np.int8),((0,0),(1,1))),axis=1)
+            rows,start = np.where(edges==1)
+            end = np.where(edges==-1)[1]
+            limit = min(.32*width,.42*length)*max(abs(axis))/length
+            valid = (start>0) & (end<gap.shape[1]) & (end-start+1<=limit)
+            target = fg.T if vertical else fg
+            for r,a,b in zip(rows[valid],start[valid],end[valid]):
+                left,right = labels[r,a-1],labels[r,b]
+                if left and right and left!=right:
+                    # Compare against BOTH banks, even for a minority colour.
+                    if np.all(np.ptp(colors[r,a-1:b+1],axis=0)<=28):
+                        target[r,a:b] = True
+                        total += int(b-a)
     return total
 
 
-def wrist_boundary(pose, measured, vis, wrist, width, core, rgb, conf, person, blocked):
+def wrist_boundary(pose, measured, vis, wrist, width, core, rgb, conf, person, blocked,
+                   *, allow_lateral=False):
     """Find only the proximal, fabric-supported part of the wrist safety disc."""
     if min(vis[[wrist-4,wrist-2,wrist]]) < .55:
         return None
@@ -371,6 +488,7 @@ def wrist_boundary(pose, measured, vis, wrist, width, core, rgb, conf, person, b
     safe = (core[at] == (2 if wrist==16 else -2)) & ~blocked[at]
     # Both the raw and stabilized wrist must place the pixel on the
     # forearm side. Fail closed for foreshortening or a folded-back hand.
+    lateral = False
     for points in (pose,) if measured is None else (pose,measured):
         p = points[wrist]
         arm = p - points[wrist-2]
@@ -380,8 +498,16 @@ def wrist_boundary(pose, measured, vis, wrist, width, core, rgb, conf, person, b
         unit = arm / length
         tips = [points[k]-p for k in (wrist+2,wrist+4,wrist+6)
                 if vis[k] >= .55 and .06*width < np.linalg.norm(points[k]-p) < .5*width]
-        if len(tips) < 2 or min(t @ unit for t in tips) <= 0:
+        if len(tips) < 2:
             return None
+        forward = [t @ unit for t in tips]
+        if min(forward) <= 0:
+            # MediaPipe order: pinky, index, thumb. Only tolerate a lateral
+            # thumb within the existing two-pixel measurement jitter band.
+            if (not allow_lateral or len(tips) != 3 or min(forward[:2]) <= .06*width
+                    or forward[2] < -2):
+                return None
+            lateral = True
         palm = np.mean(tips,axis=0)
         palm /= np.linalg.norm(palm)
         dx,dy = xs-p[0],ys-p[1]
@@ -391,6 +517,8 @@ def wrist_boundary(pose, measured, vis, wrist, width, core, rgb, conf, person, b
         safe &= (xs-other[0])**2 + (ys-other[1])**2 > radius**2
     cloth = conf[at][:,:,4]
     support = person[at]
+    if lateral:
+        safe &= support >= .60
     seed = safe & ~inside & (cloth > .43) & (support >= .35)
     if seed.sum() < max(8,.002*width**2):
         return None
@@ -398,6 +526,21 @@ def wrist_boundary(pose, measured, vis, wrist, width, core, rgb, conf, person, b
     match = cv2.inRange(rgb[at],tuple(color-22),tuple(color+22)) > 0
     path = safe & match & (support >= .35) & (cloth >= .12)
     allowed = inside & connected(path,seed & path,8)
+    # A contrasting cuff can be a minority in the full seed window.
+    # Require a connected, high-confidence swatch just outside the disc.
+    if not allowed.any():
+        rim = seed & (support >= .85) & ((xs-x)**2+(ys-y)**2 <= (radius+3)**2)
+        minimum = max(8,round(.002*width**2))
+        if rim.sum() >= minimum:
+            local = np.median(rgb[at][rim],axis=0)
+            match = cv2.inRange(rgb[at],tuple(local-22),tuple(local+22)) > 0
+            path = safe & match & (support >= .85) & (cloth >= .12)
+            anchors = rim & path
+            n,labels,stats,_ = cv2.connectedComponentsWithStats(anchors.astype(np.uint8))
+            if n>1:
+                anchors &= stats[labels,cv2.CC_STAT_AREA] >= minimum
+                if anchors.any():
+                    allowed = inside & connected(path,anchors,minimum)
     return ys[allowed],xs[allowed]
 
 
@@ -448,6 +591,133 @@ def extend_cuff(rgb, conf, person, core, foreground, blocked, joints, width):
     return total
 
 
+def raised_strip(rgb, conf, person, joints, width):
+    """Check a poorly segmented raised forearm against paired image edges.
+
+    Work in ROI pixels. Keep the observed wrist height and search laterally
+    only. Require a cloth anchor, tracked person and a continuous colour path.
+    """
+    shoulder, elbow, wrist = joints
+    rise = shoulder[1]-wrist[1]
+    h,w = rgb.shape[:2]
+    if (not np.isfinite(joints).all() or width < 12 or rise < width or not wrist[1] < elbow[1] < shoulder[1]
+            or np.linalg.norm(elbow-shoulder) < .25*width
+            or not np.all((joints >= 0) & (joints < [w,h]))):
+        return None
+    x,y = np.rint(np.linspace(elbow,wrist,16)).astype(int).T
+    if (x>=w).any() or (y>=h).any() or np.mean(conf[y,x,0] < .62) >= .8:
+        return None
+    # Search straight lines from shoulder. Each cross section compares
+    # the centre with the two flanks, in either contrast polarity.
+    ends = np.arange(round(wrist[0]-.65*width),round(wrist[0]+.65*width)+1)
+    ends = ends[(ends > .32*width) & (ends < w-.32*width)]
+    if not ends.size:
+        return None
+    t = np.linspace(.28,1,24)[:,None]
+    xs = np.rint(shoulder[0]+t*(ends-shoulder[0])).astype(int)
+    ys = np.rint(shoulder[1]-t*rise).astype(int)
+    if ys.max() >= h:
+        return None
+    offsets = np.rint(width*np.array([-.28,-.07,0,.07,.28])).astype(int)
+    cols = xs[:,:,None]+offsets
+    valid = (cols[:,:,0]>=0) & (cols[:,:,-1]<w)
+    l,a,c,b,r = rgb[ys[:,:,None],cols.clip(0,w-1)].mean(axis=3).transpose(2,0,1)
+    edges = valid & ((l-c)*(r-c)>0) & (np.minimum(abs(l-c),abs(r-c))>=8)
+    edges &= (np.maximum(abs(a-c),abs(b-c))<=10)
+    cloth = (conf[ys,xs,4]>.43) & (conf[ys,xs,0]<.62)
+    score = edges.sum(axis=0) + (edges & cloth).sum(axis=0)
+    k = int(score.argmax())
+    # Require a run of tracked-person evidence. A mean over the whole
+    # line is misleading when the segmenter misses one end of the arm.
+    tracked = person[ys[:,0],xs[:,k]] >= .35
+    patch_confirmed = False
+    # A narrow classifier dropout along the centre need not invalidate
+    # the entire strip. Require a consistent patch across three sections.
+    if not (tracked[:-2] & tracked[1:-1] & tracked[2:]).any():
+        radius = round(.1*width)
+        band = xs[:,k,None] + np.arange(-radius,radius+1)
+        inside = (band>=0) & (band<w)
+        band = band.clip(0,w-1)
+        similar = np.max(abs(rgb[ys,band].astype(np.int16)-rgb[ys,xs[:,k,None]]),axis=2)<=14
+        patch = inside & similar & (person[ys,band]>=.35)
+        tracked = patch.sum(axis=1)>radius
+        # Also accept a continuous off-axis patch where BOTH classifiers
+        # agree on every sample. A few scattered pixels cannot qualify.
+        fabric = patch & (conf[ys,band,4]>.43) & (conf[ys,band,0]<.62)
+        run = fabric[:-2] & fabric[1:-1] & fabric[2:]
+        patch_confirmed = (run[:,:-2] & run[:,1:-1] & run[:,2:]).any()
+    if (edges[:,k].sum()<12 or (edges[:,k] & cloth[:,k]).sum()<4
+            or not edges[-6:,k].any() or not edges[:13,k].any()
+            or np.max(np.abs(np.diff(c[:,k])))>20
+            or not (patch_confirmed or (tracked[:-2] & tracked[1:-1] & tracked[2:]).any())):
+        return None
+    tip = np.float32([ends[k],wrist[1]])
+    mid = (shoulder+tip)*.5
+    if (np.linalg.norm(mid-elbow)>.55*width
+            or np.linalg.norm(mid-shoulder)>1.65*width):
+        return None
+    # Only pixels matching their row's centre, connected to original cloth.
+    rows = np.arange(round(wrist[1]),round(mid[1])+1)
+    centers = np.rint(shoulder[0]+(shoulder[1]-rows)*(tip[0]-shoulder[0])/rise).astype(int)
+    region = np.zeros((h,w),bool)
+    xx = np.arange(w)
+    match = np.max(abs(rgb[rows].astype(np.int16)-rgb[rows,centers,None]),axis=2)<=14
+    region[rows] = match & (abs(xx-centers[:,None])<=.14*width)
+    return np.float32([shoulder,mid,tip]), region
+
+
+def recover_sections(rgb, conf, person, core, foreground, blocked, joints, width):
+    """Follow broad, connected fabric from either end of this forearm only."""
+    axis = joints[1] - joints[0]
+    length = np.linalg.norm(axis)
+    if length < .35*width:
+        return 0
+    x,y,w,h = cv2.boundingRect(core.astype(np.uint8))
+    if not w:
+        return 0
+    at = np.s_[y:y+h,x:x+w]
+    fg = foreground[at]
+    cloth, support = conf[at][:,:,4], person[at]
+    safe = core[at] & ~blocked[at]
+    evidence = safe & (support >= .60) & (cloth >= .12)
+    if not (evidence & ~fg).any():
+        return 0
+    yy,xx = np.ogrid[y:y+h,x:x+w]
+    u = ((xx-joints[0,0])*axis[0]+(yy-joints[0,1])*axis[1])/length
+    evidence &= (u>=0) & (u<=length)
+    # Neither a prior repair nor a single surviving edge can start a path.
+    seed = evidence & fg & (support > .85) & (cloth > .70)
+    minimum = max(8,round(.002*width**2))
+    if seed.sum() < minimum:
+        return 0
+    color = np.median(rgb[at][seed],axis=0)
+    evidence &= cv2.inRange(rgb[at],tuple(color-22),tuple(color+22)) > 0
+    section = np.rint(u).astype(int).clip(0,round(length))
+    breadth = max(2,round(.045*width))
+    populated = np.bincount(section[evidence],minlength=round(length)+1) >= breadth
+    evidence &= populated[section]
+    seed &= evidence
+    strong = np.bincount(section[seed],minlength=len(populated)) >= breadth
+    runs = strong[:-2] & strong[1:-1] & strong[2:]
+    strong[:] = False
+    for offset in range(3):
+        strong[offset:offset+len(runs)] |= runs
+    seed &= strong[section]
+    anchors = np.flatnonzero(strong)
+    if len(anchors) < 3 or seed.sum() < minimum:
+        return 0
+    # Limit reach to half a forearm from original anchors. A missing
+    # cross-section or a protected barrier breaks the path even inside it.
+    bins = np.arange(len(populated))
+    nearest = np.searchsorted(anchors,bins)
+    padded = np.pad(anchors,1,mode="edge")
+    distance = np.minimum(abs(bins-padded[nearest]),abs(bins-padded[nearest+1]))
+    path = connected(evidence & (distance[section] <= .5*length),seed,minimum)
+    extra = path & ~fg
+    fg |= extra
+    return int(extra.sum())
+
+
 def recover_fabric(rgb, conf, person, core, foreground, blocked, vis, width, joints):
     """Recover uncertain cloth only on the current limb and its painted core."""
     restored = {}
@@ -491,6 +761,10 @@ def dress(
     sleeve_context=None,
     person_mask=None,
     alternate=None,
+    verified_tips=None,
+    flow_arms=(),
+    strips_by_arm=None,
+    uncertain_axes=(),
     elbow_retry=False,
     confirmed_arm=False,
     fabric_guard=False,
@@ -515,13 +789,16 @@ def dress(
     hands = np.zeros((h, w), np.uint8)
     palms = np.zeros_like(hands)
     finger_lines = np.zeros_like(hands)
+    palm_updates = []
     for wrist in (15, 16):
-        # Keep the filtered hull inside Motion's existing two-pixel jitter
-        # band. Add current palm evidence when the wrist outruns it.
+        # Fingers can rotate around a stationary wrist. Protect both hulls
+        # when the measured wrist or a reliable fingertip leaves the jitter band.
         if (
             measured_pose is not None
             and vis[wrist] >= 0.55
-            and np.linalg.norm(measured_pose[wrist] - pose[wrist]) > 2
+            and (np.linalg.norm(measured_pose[wrist] - pose[wrist]) > 2
+                 or any(vis[k] >= .55 and np.linalg.norm(measured_pose[k]-pose[k]) > 2
+                        for k in (wrist+2,wrist+4,wrist+6)))
         ):
             observed = measured_pose[wrist]
             tips = [
@@ -533,6 +810,7 @@ def dress(
                 < 0.5 * width
             ]
             if len(tips) >= 2:
+                palm_updates.append("right" if wrist==16 else "left")
                 cv2.fillConvexPoly(
                     palms,
                     cv2.convexHull(np.rint([observed, *tips]).astype(np.int32)),
@@ -559,12 +837,23 @@ def dress(
             hull = cv2.convexHull(np.rint([pose[wrist], *fingers]).astype(np.int32))
             cv2.fillConvexPoly(palms, hull, 1)
     hands |= finger_lines
+    if debug is not None and debug.get("continuity"):
+        debug["measured_palm"] = palm_updates
     hand_mask = ((hands > 0) & (skin | ~clothes)) | (palms > 0)
     if alternate:
         for joints in alternate.values():
             # Include the candidate wrist as well as the primary hand guard.
             cv2.circle(hands, tuple(np.rint(joints[2]).astype(int)), max(2, round(width*0.17)), 1, -1)
-        hand_mask |= (hands > 0) & (skin | ~clothes)
+        for s,tips in (verified_tips or {}).items():
+            wrist = alternate[s][2]
+            if s in flow_arms:
+                cv2.circle(palms,tuple(np.rint(wrist).astype(int)),max(2,round(width*.17)),1,-1)
+            for tip in tips:
+                cv2.line(hands,tuple(np.rint(wrist).astype(int)),tuple(np.rint(tip).astype(int)),
+                         1,max(3,round(width*.21)))
+            if len(tips)>=2:
+                cv2.fillConvexPoly(palms,cv2.convexHull(np.rint([wrist,*tips]).astype(np.int32)),1)
+        hand_mask |= ((hands > 0) & (skin | ~clothes)) | (palms > 0)
     hard_guard = protected.copy()
     protected |= hand_mask
     # Restrict extra hem coverage to clothing matching the original top just above the waist.
@@ -606,6 +895,7 @@ def dress(
     uv_maps = {"left": [], "right": []}
     owner = np.zeros((h, w), np.int8) if debug is not None else None
     forearms = {}
+    forearm_z = None
     core = np.zeros((h,w), np.int8) if fabric_guard and person_mask is not None and not garment.short else None
     limb = (clothes | skin) & (conf[:, :, 0] < 0.62) & ~protected
     for index in sorted(
@@ -617,7 +907,7 @@ def dress(
         arm = pose[[s, s + 2, s + 4]]
         if alternate and s in alternate:
             arm = alternate[s].copy()
-            log.append(("mirrored_current_frame", 0.0))
+            log.append(("verified_current_frame" if verified_tips and s in verified_tips else "mirrored_current_frame", 0.0))
         if vis[s + 2] < 0.25:
             if (
                 vis[s] < 0.55
@@ -640,6 +930,8 @@ def dress(
             else:
                 arm[2] = arm[1]
                 log.append(("wrist_unreliable", float(vis[s + 4])))
+        if debug is not None and debug.get("continuity"):
+            debug.setdefault("selected", {})[label] = arm.copy()
         if not garment.short and garment.forearm_fraction < 1:
             arm[2] = arm[1] + garment.forearm_fraction * (arm[2] - arm[1])
         cv2.polylines(
@@ -662,6 +954,24 @@ def dress(
                 "side": side,
             }
             traces[label] = trace
+        retry = (elbow_retry and not garment.short and vis[s+4]>=.55
+                 and vis[s+2]>=.45 and supported_segment(arm[1],arm[2],limb,width,hand_mask))
+        projected = False
+        if (elbow_retry and core is not None and measured_pose is not None
+                and (not retry or (sleeves is not None and sleeves[label].status=="LOST"))
+                and s not in uncertain_axes and s not in (alternate or {})
+                and min(vis[[s,s+2,s+4]])>=.55
+                and np.linalg.norm(arm[2]-arm[1]) < .5*width
+                and supported_segment(arm[0],arm[1],limb,width)):
+            observed = measured_pose[[s,s+2,s+4]]
+            projected = projected_support(arm,observed,width,person_mask,conf[:,:,4])
+            if projected:
+                log.append(("projected_support",0.))
+            elif garment.forearm_fraction==1 and cuff_support(
+                    arm,observed,width,person_mask,conf[:,:,4],hand_mask,hard_guard):
+                projected = True
+                log.append(("cuff_support",0.))
+            retry = retry or projected
         strips = build_strips(
             arm,
             side,
@@ -671,9 +981,7 @@ def dress(
             reports[label],
             checks[label] if debug is not None else None,
             cuff_at_wrist=garment.cuff_at_wrist,
-            retry_joint=(elbow_retry and not garment.short and vis[s+4] >= .55
-                         and vis[s+2] >= .45 and supported_segment(
-                             arm[1], arm[2], limb, width, hand_mask)),
+            retry_joint=retry,
         )
         if sleeves is not None:
             state = sleeves[label]
@@ -684,7 +992,7 @@ def dress(
                 and min(vis[[s,s+2,s+4]]) >= .55
                 and np.max(np.linalg.norm(arm-measured_pose[[s,s+2,s+4]],axis=1)) <= 2
                 and supported_segment(arm[0],arm[1],limb,width)
-                and supported_segment(arm[1],arm[2],limb,width,hand_mask)
+                and (projected or supported_segment(arm[1],arm[2],limb,width,hand_mask))
             )
             strips = state.select(strips, garment.short, log, confirmed)
         if core is not None and len(strips)==2 and not (alternate and s in alternate):
@@ -694,13 +1002,15 @@ def dress(
                 uv[0, 1] > 0.0 and min(depth[s + 2], depth[s + 4]) < depth[s] - 0.025
             )
             local_depth = None
-            if (fabric_guard and not front and uv[0,1] > 0
+            if (fabric_guard and not garment.short and uv[0,1] > 0
                     and not (alternate and s in alternate)
                     and min(vis[[11,12,23,24,s+2,s+4]]) >= .55
                     and supported_segment(arm[1],arm[2],limb,width,hand_mask)):
                 # Opposite depth order at the shoulder and at the waist is
                 # possible. Compare z on the overlapping panel itself.
                 local_depth = (depth[[12,11,24,23,s+2,s+4]], y, clothes & ~skin & ~protected & (hands == 0))
+                if forearm_z is None:
+                    forearm_z = np.full((h,w),np.inf,np.float32)
             paint_strip(
                 layer,
                 garment.sleeves[index],
@@ -711,7 +1021,7 @@ def dress(
                 x,
                 side,
                 front,
-                trace, core=core, local_depth=local_depth,
+                trace, core=core, local_depth=local_depth, forearm_z=forearm_z,
             )
             meshes[label].append(points)
             uv_maps[label].append(uv)
@@ -757,8 +1067,14 @@ def dress(
         if detail:
             debug["fg_steps"]["person"] = foreground.copy()
         blocked = protected | skin | body | (hands>0) | (palms>0)
+        for s, band in (strips_by_arm or {}).items():
+            safe = band & (core == (2 if s==12 else -2)) & ~blocked
+            seed = safe & (conf[:,:,4]>.43) & (conf[:,:,0]<.62)
+            if seed.sum() >= max(8,.002*width**2):
+                foreground |= connected(safe,seed,max(8,int(.002*width**2)))
         restored = recover_fabric(rgb,conf,person_mask,core,foreground,blocked,vis,width,forearms)
         extended = {}
+        sections = {}
         for s, joints in forearms.items():
             if min(vis[[s,s+2,s+4]]) >= .55:
                 label = "right" if s == 12 else "left"
@@ -766,15 +1082,27 @@ def dress(
                                     foreground,blocked,joints,width)
                 extended[label] = added
                 restored[label] = restored.get(label,0) + added
+                if s not in uncertain_axes:
+                    sections[label] = recover_sections(
+                        rgb,conf,person_mask,core == (2 if s==12 else -2),
+                        foreground,blocked,joints,width)
+                    restored[label] += sections[label]
         if detail:
+            debug["section_recovery"] = sections
             debug["cuff_extension"] = extended
             debug["fabric_restored"] = restored
     # Refine only after the existing recovery pass so its anchors are unchanged.
-    if core is not None and not alternate:
+    if core is not None and (not alternate or verified_tips):
         wrist_counts = {}
         fixed = hard_guard | skin | body | (palms>0) | (finger_lines>0)
+        for s in verified_tips or {}:
+            yy,xx = np.ogrid[:h,:w]
+            wx,wy = alternate[s][2]
+            fixed |= (xx-wx)**2+(yy-wy)**2 <= (round(.17*width)+1)**2
         for s in forearms:
-            at = wrist_boundary(pose,measured_pose,vis,s+4,width,core,rgb,conf,person_mask,fixed)
+            at = wrist_boundary(pose,measured_pose,vis,s+4,width,core,rgb,conf,person_mask,fixed,
+                                allow_lateral=measured_pose is not None and s not in uncertain_axes
+                                and s not in (alternate or {}))
             if at is None:
                 continue
             if detail:
@@ -792,6 +1120,16 @@ def dress(
     seeds = (body & (np.abs(x) < 0.23) & (y > 0.05) & (y < 0.88)) | (
         arms & (skeleton > 0)
     )
+    if core is not None:
+        for s,joints in forearms.items():
+            if s in uncertain_axes or min(vis[[s,s+2,s+4]])<.55:
+                continue
+            # No expansion of coverage. A shifted strip can miss the
+            # skeleton; require independent person and fabric evidence.
+            strong = (core == (2 if s==12 else -2)) & coverage & ~blocked
+            strong &= (person_mask>.85) & (conf[:,:,4]>.70)
+            if strong.any() and not (strong & seeds).any():
+                seeds |= forearm_seeds(strong,joints,width)
     visible = connected(coverage, seeds, max(12, int(width * width * 0.025)))
     alpha = cv2.GaussianBlur(visible.astype(np.float32), (3, 3), 0.65)
     alpha[protected | ~foreground] = 0
@@ -908,6 +1246,164 @@ def alternate_arms(pose, visibility, landmarks, shape, width, torso):
     return arms
 
 
+def track_arm(previous, gray, arm, width):
+    """Forward/backward LK around the elbow and wrist. Reject ambiguous patches."""
+    if previous is None:
+        return None
+    pts = np.float32(arm[1:])
+    options = dict(winSize=(15,15),maxLevel=2)
+    new,ok,error = cv2.calcOpticalFlowPyrLK(previous,gray,pts,None,**options)
+    if not ok.all() or not np.isfinite(new).all() or error.max()>12:
+        return None
+    back,valid,_ = cv2.calcOpticalFlowPyrLK(gray,previous,new,None,**options)
+    if not valid.all() or not np.isfinite(back).all():
+        return None
+    if np.max(np.linalg.norm(back-pts,axis=1))>1.5 or np.max(np.linalg.norm(new-pts,axis=1))>.35*width:
+        return None
+    return new
+
+
+def tracked_raised_arm(previous, old_gray, gray, shoulder, width):
+    tracked = track_arm(old_gray,gray,previous,width)
+    if tracked is None or not np.all((tracked>=0) & (tracked<gray.shape[::-1])):
+        return None
+    arm = np.vstack((shoulder,tracked))
+    lengths = np.linalg.norm(np.diff(arm,axis=0),axis=1)
+    if (arm[2,1]<arm[0,1]-.35*width and arm[1,1]<arm[0,1]
+            and np.all((lengths>=.25*width)&(lengths<=1.65*width))):
+        return arm
+    return None
+
+
+def distinct_forearm(arm, crop, conf, width):
+    """Check a continuous contrasting sleeve inside a merged person mask."""
+    a,b = arm[1:]
+    normal = np.array([a[1]-b[1], b[0]-a[0]]) / max(1.,np.linalg.norm(b-a))
+    offsets = np.array([-.32,-.07,0,.07,.32])*width
+    samples = np.linspace(a,b,16)[:,None,:] + offsets[None,:,None]*normal
+    x,y = np.rint(samples).astype(int).transpose(2,0,1)
+    h,w = crop.shape[:2]
+    valid = ((x>=0)&(x<w)&(y>=0)&(y<h)).all(axis=1)
+    x,y = x.clip(0,w-1),y.clip(0,h-1)
+    l,p,c,q,r = crop[y,x].mean(axis=2).T
+    center = conf[y[:,2],x[:,2]]
+    fabric = (center[:,4]>.70) & (center[:,0]<.62)
+    stable = np.maximum(abs(p-c),abs(q-c))<=10
+    for sign in (-1,1):
+        stripe = valid & fabric & stable & ((l-c)*sign>=8) & ((r-c)*sign>=8)
+        if np.convolve(stripe,np.ones(12),mode="valid").max()==12:
+            return True
+    return False
+
+
+def arm_evidence(joints, support, pose, origin, width):
+    """Sample centre support, overlap with projected torso and isolated flanks."""
+    shoulder = pose[11:13].mean(axis=0)
+    axis = pose[23:25].mean(axis=0)-shoulder
+    height = np.linalg.norm(axis)
+    axis /= height
+    cross = np.array([axis[1],-axis[0]])
+    hip = abs((pose[23]-pose[24]) @ cross)
+    taper = .07 + np.clip(.35*(hip/width-.52),-.08,.10)
+    counts = {}
+    for name,a,b in zip(("upper","lower"),joints,joints[1:]):
+        length = np.linalg.norm(b-a)
+        normal = np.array([a[1]-b[1],b[0]-a[0]]) / max(1.,length)
+        points = np.linspace(a,b,16)
+        samples = points[:,None,:] + np.array([0,-.32,.32])[None,:,None]*width*normal
+        x,y = np.rint(samples-origin).astype(int).transpose(2,0,1)
+        h,w = support.shape
+        valid = (x>=0)&(x<w)&(y>=0)&(y<h)
+        hits = valid & support[y.clip(0,h-1),x.clip(0,w-1)]
+        t = (points-shoulder)@axis/height
+        torso = (t>=0)&(t<=1)&(abs((points-shoulder)@cross) <= width*(.59+taper*t))
+        center = hits[:,0]
+        broad = center & hits[:,1] & hits[:,2]
+        narrow = center & valid.all(axis=1) & ~hits[:,1] & ~hits[:,2]
+        counts[name] = dict(hits=int(center.sum()),torso=int((center & torso).sum()),
+                            broad=int(broad.sum()),isolated=int(narrow.sum()))
+    return counts
+
+
+def direction_checks(previous, pose, vis, width, shape, verify, image, old_gray, gray):
+    """History triggers a check only. All replacement points come from this image."""
+    h,w = shape
+    suspect = {}
+    raised = set()
+    for s,old in previous.items():
+        ids = [s,s+2,s+4]
+        arm = pose[ids]
+        if min(vis[ids]) < .55 or np.linalg.norm(arm[0]-old[0]) > .4*width:
+            continue
+        before = old[1:,1]-old[0,1]
+        now = arm[1:,1]-arm[0,1]
+        if (before[1] < -.5*width and now[1] > .5*width
+                and now[0]-before[0] > .4*width):
+            suspect[s] = "no_confirmation"
+            raised.add(s)
+        else:
+            # Include horizontal and reverse jumps. A large displacement
+            # triggers verification only, never a clamp on real movement.
+            delta = (arm[1:]-arm[0]) - (old[1:]-old[0])
+            if np.max(np.linalg.norm(delta,axis=1)) > width:
+                suspect[s] = "no_confirmation"
+    # A collapsed projection has no usable upper-arm normal. Ask IMAGE
+    # for an independent elbow, never extrapolate it from stale coordinates.
+    collapsed = set()
+    for s in (11,12):
+        if (s not in suspect and min(vis[[s,s+2,s+4]])>=.55
+                and np.linalg.norm(pose[s+2]-pose[s])<2):
+            collapsed.add(s)
+            suspect[s] = "collapsed_upper"
+    if not suspect:
+        return {},{},{}
+    candidates,guards = {},{}
+    found = verify(image())
+    points = found[0] if found else []
+    coords = np.float32([[p.x*w,p.y*h] for p in points])
+    for s in suspect:
+        ids = [s,s+2,s+4]
+        if not points:
+            continue
+        arm = coords[ids].copy()
+        if not all(points[k].visibility >= .55 for k in ids):
+            suspect[s] = "weak_check"
+            continue
+        if not np.all((arm >= 0) & (arm < [w,h])) or np.linalg.norm(arm[0]-pose[s]) > .3*width:
+            suspect[s] = "shoulder_mismatch"
+            continue
+        arm[0] = pose[s]
+        lengths = np.linalg.norm(np.diff(arm,axis=0),axis=1)
+        if not np.all((lengths >= .25*width) & (lengths <= 1.65*width)):
+            suspect[s] = "invalid_lengths"
+            continue
+        if s in raised and (arm[2,1] >= arm[0,1]-.35*width or arm[1,1] >= arm[0,1]):
+            suspect[s] = "no_raised_candidate"
+            continue
+        if s in collapsed:
+            if np.linalg.norm(arm[2]-pose[s+4]) > .2*width:
+                suspect[s] = "wrist_mismatch"
+                continue
+        elif s not in raised:
+            # New cases need independent confirmation near the prior axis.
+            old = previous[s]
+            if np.max(np.linalg.norm((arm[1:]-arm[0])-(old[1:]-old[0]),axis=1)) > .35*width:
+                suspect[s] = "unconfirmed_jump"
+                continue
+        candidates[s] = arm
+        guards[s] = [coords[k] for k in (s+6,s+8,s+10) if points[k].visibility > .3
+                     and np.linalg.norm(coords[k]-arm[2]) < .5*width]
+    for s in suspect.keys()-candidates.keys():
+        if s not in raised or suspect[s] in ("no_raised_candidate","shoulder_mismatch","invalid_lengths"):
+            continue
+        arm = tracked_raised_arm(previous[s],old_gray[s],gray,pose[s],width)
+        if arm is not None:
+            candidates[s] = arm
+            guards[s] = []
+            suspect[s] = "flow"
+    return candidates,guards,suspect
+
+
 def render_garment(
     renderer,
     detector,
@@ -927,6 +1423,7 @@ def render_garment(
     experimental_sleeve_context=False,
     use_person_mask=False,
     mirror_detector=None,
+    verify_pose=None,
     runtime_trace=None,
     torso_guard=None,
     elbow_retry=None,
@@ -997,9 +1494,31 @@ def render_garment(
     if mirror_detector is not None and not garment.short:
         mirrored = mirror_detector.detect_for_video(
             mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.flip(rgb, 1)), timestamp)
-    result = detector.detect_for_video(
-        mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), timestamp
-    )
+    image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+    result = detector.detect_for_video(image, timestamp)
+    # Retry only a recent loss in the same session. Never mix a new pose
+    # with a prior mask or retain a rejected scale as the new reference.
+    recover = getattr(verify_pose,"recover",None)
+    if guard and recover and motion.last_scale and not garment.short:
+        old_session,shape,old_stamp,span,length = motion.last_scale
+        age = identity["capture_ms"]-old_stamp
+        if old_session==session and shape==(h,w) and 0<age<=700:
+            lost = not result.pose_landmarks
+            collapsed = False
+            if not lost and motion.previous is None:
+                pts = result.pose_landmarks[0]
+                a,b,c,f = np.float32([(pts[k].x*w,pts[k].y*h) for k in (11,12,23,24)])
+                collapsed = (np.linalg.norm(a-b)<.75*span and np.linalg.norm((a+b-c-f)/2)<.75*length)
+            if lost or collapsed:
+                candidate = recover(image)
+                if (candidate is not None and len(candidate.pose_landmarks)==1
+                        and candidate.segmentation_masks
+                        and candidate.segmentation_masks[0].numpy_view().squeeze().shape==(h,w)):
+                    result = candidate
+                    motion.reset()
+                    motion.last_scale = (old_session,shape,old_stamp,span,length)
+                    if runtime_trace is not None:
+                        geometry["pose_retry"] = "no_pose" if lost else "scale_collapse"
     if runtime_trace is not None:
         runtime_trace["pose_frame_id"] = identity["frame_id"]
     if not result.pose_landmarks:
@@ -1022,6 +1541,12 @@ def render_garment(
         or max(vis[11:13]) < 0.55
         or max(vis[23:25]) < 0.35
     ):
+        if runtime_trace is not None:
+            geometry["visibility_loss"] = {
+                "shoulders": bool(max(vis[11:13]) < .55),
+                "hips": bool(max(vis[23:25]) < .35),
+                "hips_in_frame": [bool(0 <= x < w and 0 <= y < h) for x,y in pose[23:25]],
+            }
         return finish("low_landmark_visibility")
     bad = ~np.isfinite(pose).all(axis=1) | ~np.isfinite(vis) | ~np.isfinite(depth)
     if bad[[11, 12, 23, 24]].any():
@@ -1051,6 +1576,22 @@ def render_garment(
     pose[bad] = 0
     vis[bad] = 0
     measured_pose = pose
+    previous_stamp = motion.timestamp
+    stamp = identity["capture_ms"]
+    prior = {s:arm for s,arm in motion.direction.items()
+             if motion.session == session and motion.shape == (h,w)
+             and 0 < stamp-previous_stamp < 350
+             and 0 < stamp-motion.direction_stamp[s] < 350}
+    # Keep the previous observation separate from trusted references. A
+    # down/up/down reversal looks stationary against the older down pose.
+    recent = {}
+    previous_gray = motion.last_gray
+    if (motion.session==session and motion.shape==(h,w) and motion.last_gray is not None
+            and 0 < stamp-previous_stamp < 350 and motion.raw is not None):
+        for s in (11,12):
+            ids = [s,s+2,s+4]
+            if min(motion.visibility[ids])>=.55 and motion.direction_stamp.get(s)!=previous_stamp:
+                recent[s] = motion.raw[ids]*np.float32([w,h])
     pose = motion.update(pose, vis, (h, w), identity["capture_ms"], session, rgb)
     motion.frame_id = identity["frame_id"]
     for s in (11, 12):
@@ -1061,6 +1602,9 @@ def render_garment(
     if runtime_trace is not None:
         geometry["filtered"] = pose_metrics(pose, vis)
         geometry["predicted"] = sorted(motion.predicted)
+        if runtime_trace.get("continuity"):
+            geometry["prediction_age_ms"] = identity["capture_ms"]-previous_stamp if motion.predicted else 0
+            geometry["view"] = runtime_trace.get("view","off")
     if guard and np.linalg.norm(pose[11] - pose[12]) <= 2:
         if runtime_trace is not None:
             geometry["reject"] = "collapsed_shoulders_filtered"
@@ -1094,21 +1638,143 @@ def render_garment(
     if x1 - x0 < 25 or y1 - y0 < 25:
         return finish("outside_frame")
     alternatives = alternate_arms(pose, vis, mirrored.pose_landmarks, (h,w), width, torso) if mirrored else {}
+    candidates,guards,reasons = {},{},{}
+    gray = None
+    if verify_pose is not None and not garment.short and mirror_detector is None:
+        gray = cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
+        references = prior.copy()
+        images = motion.direction_gray.copy()
+        reversals = set()
+        for s,old in recent.items():
+            if (old[2,1]<old[0,1]-.5*width and pose[s+4,1]>pose[s,1]+.5*width
+                    and pose[s+4,1]-old[2,1]>width):
+                references[s],images[s] = old,previous_gray
+                reversals.add(s)
+        candidates,guards,reasons = direction_checks(
+            references, pose, vis, width, (h,w), verify_pose,
+            lambda: mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb),images,gray)
+        # An untrusted observation can trigger IMAGE, never a flow-only override.
+        for s in reversals:
+            if reasons.get(s)=="flow":
+                candidates.pop(s)
+                reasons[s] = "unconfirmed_jump"
     original_roi = (x0,y0,x1,y1)
-    if alternatives:
-        extra = np.concatenate(list(alternatives.values()))
+    if alternatives or candidates:
+        extra = np.concatenate(list((alternatives or candidates).values()))
         lo = np.floor(extra.min(axis=0) - width * 0.35).astype(int)
         hi = np.ceil(extra.max(axis=0) + width * 0.35).astype(int)
         x0,y0 = np.maximum([0,0], np.minimum([x0,y0],lo))
         x1,y1 = np.minimum([w,h], np.maximum([x1,y1],hi))
     crop = rgb[y0:y1, x0:x1]
+    segmentation_start = time.perf_counter()
     conf, _ = renderer.segment_roi(
         segmenter, mp, crop, (0, 0, crop.shape[1], crop.shape[0])
     )
-    if alternatives and original_roi != (x0,y0,x1,y1):
+    if (alternatives or candidates) and original_roi != (x0,y0,x1,y1):
         a,b,c,e = original_roi
         base_conf, _ = renderer.segment_roi(segmenter, mp, rgb[b:e,a:c], (0,0,c-a,e-b))
         conf[b-y0:e-y0,a-x0:c-x0] = base_conf
+    if runtime_trace is not None:
+        geometry["segmentation_ms"] = round((time.perf_counter()-segmentation_start)*1000,2)
+        geometry["segmentation_calls"] = 1 + int(original_roi != (x0,y0,x1,y1))
+    origin = np.float32([x0,y0])
+    if candidates:
+        support = ((conf[:,:,0] < .62) & ((conf[:,:,4] > .43) | (conf[:,:,2] > .3))
+                   & (conf[:,:,1] <= .38) & (conf[:,:,3] <= .22) & (conf[:,:,5] <= .55))
+        # Same tracked-person evidence as the production sleeve recovery.
+        # A candidate also needs a visible elbow and wrist on this frame.
+        if use_person_mask and result.segmentation_masks:
+            person = result.segmentation_masks[0].numpy_view().squeeze()
+            if person.shape == (h,w):
+                support |= ((person[y0:y1,x0:x1] > .85) & (conf[:,:,1] <= .38)
+                            & (conf[:,:,3] <= .22) & (conf[:,:,5] <= .55))
+        for s,arm in candidates.items():
+            def supported(joints):
+                a,b,c = joints-origin
+                return supported_segment(a,b,support,width) and supported_segment(b,c,support,width)
+            primary = pose[[s,s+2,s+4]]
+            flow_only = reasons[s]=="flow"
+            primary_ok = supported(primary)
+            alternate_ok = supported(arm)
+            if runtime_trace is not None or primary_ok:
+                main = arm_evidence(primary,support,pose,origin,width)
+                alt = arm_evidence(arm,support,pose,origin,width)
+                evidence = dict(primary=main,alternate=alt,flow_agrees=None)
+                if runtime_trace is not None:
+                    geometry.setdefault("arm_evidence",{})["right" if s==12 else "left"] = evidence
+            if primary_ok:
+                reasons[s] = "primary_supported"
+                # A person/cloth line through a panel is not independent
+                # evidence of a lowered forearm. Require agreement between
+                # IMAGE inference and bidirectional LK on the current frame.
+                panel_jump = (primary[2,1] > primary[0,1]+.5*width
+                        and primary[2,1]-arm[2,1] > .85*width
+                        and max(main["lower"]["broad"],main["lower"]["torso"])>=12)
+                if panel_jump:
+                    # An inconclusive second mask must not turn a torso
+                    # crossing into a trusted reference for the next frame.
+                    reasons[s] = "ambiguous_panel"
+                if (panel_jump and s in references and not flow_only
+                        and arm[2,1]<arm[0,1]-.35*width and arm[1,1]<arm[0,1]):
+                    tracked = tracked_raised_arm(references[s],images[s],gray,pose[s],width)
+                    evidence["flow_agrees"] = bool(tracked is not None and
+                        np.max(np.linalg.norm(tracked-arm,axis=1)) <= .2*width)
+                    if (evidence["flow_agrees"] and not alternate_ok and s not in reversals
+                            and np.all((tracked>=origin)&(tracked<[x1,y1])) and supported(tracked)):
+                        # A displaced IMAGE line can miss a thin raised sleeve.
+                        # Require both limb segments on this image plus isolated
+                        # flanks outside the torso before selecting the LK axis.
+                        band = arm_evidence(tracked,support,pose,origin,width)
+                        evidence["tracked"] = band
+                        if band["lower"]["isolated"]>=8 and band["lower"]["torso"]==0:
+                            alternatives[s] = tracked
+                            reasons[s] = "verified_flow"
+                    if (alternate_ok and evidence["flow_agrees"] and alt["lower"]["torso"]==0
+                            and alt["lower"]["isolated"]<8):
+                        evidence["distinct_forearm"] = distinct_forearm(arm-origin,crop,conf,width)
+                    if (alternate_ok and evidence["flow_agrees"] and alt["lower"]["torso"]==0
+                            and (alt["lower"]["isolated"]>=8 or evidence.get("distinct_forearm"))):
+                        alternatives[s] = arm
+                        reasons[s] = "verified_current_frame"
+            elif not alternate_ok:
+                # A valid second pose can still miss the segmented limb.
+                # Retry only with corroborating current-image motion and
+                # full support on both segments, never with old coordinates.
+                retry = None
+                if s in prior and s not in reversals and reasons[s] != "flow" and arm[2,1] < arm[0,1]-.35*width:
+                    retry = tracked_raised_arm(prior[s],motion.direction_gray[s],gray,pose[s],width)
+                if (retry is not None and np.max(np.linalg.norm(retry-arm,axis=1)) <= .35*width
+                        and np.all((retry >= origin) & (retry < [x1,y1])) and supported(retry)):
+                    alternatives[s] = retry
+                    reasons[s] = "verified_flow"
+                    continue
+                reasons[s] = "candidate_unsupported"
+            else:
+                alternatives[s] = arm
+                reasons[s] = "verified_flow" if reasons[s]=="flow" else "verified_current_frame"
+        if not alternatives:
+            # A failed check must not change the primary crop or coordinates.
+            a,b,c,e = original_roi
+            conf = conf[b-y0:e-y0,a-x0:c-x0]
+            x0,y0,x1,y1 = original_roi
+            crop = rgb[b:e,a:c]
+    bands = {}
+    if (gray is not None and fabric_guard and use_person_mask and result.segmentation_masks
+            and garment.forearm_fraction == 1):
+        person = result.segmentation_masks[0].numpy_view().squeeze()
+        for s in (11,12):
+            ids = [s,s+2,s+4]
+            if (s in alternatives or s in reasons or min(vis[ids])<.55
+                    or person.shape!=(h,w) or s+4 in motion.predicted):
+                continue
+            strip = raised_strip(crop,conf,person[y0:y1,x0:x1],pose[ids]-[x0,y0],width)
+            if strip is not None:
+                arm,bands[s] = strip
+                alternatives[s] = arm + [x0,y0]
+                guards[s] = []
+                reasons[s] = "verified_strip"
+    if reasons and runtime_trace is not None:
+        geometry["direction_check"] = {("right" if s==12 else "left"):r for s,r in reasons.items()}
     debug = diagnostics if diagnostics is not None else ({} if debug_mode or runtime_trace is not None else None)
     if debug is not None:
         debug.update(
@@ -1142,6 +1808,10 @@ def render_garment(
         fabric_guard=fabric_guard,
         sleeve_context=sleeve_context,
         person_mask=person_mask,
+        flow_arms={s for s in alternatives if reasons.get(s) in ("verified_flow","verified_strip")},
+        strips_by_arm=bands,
+        uncertain_axes={s for s,r in reasons.items() if r!="primary_supported"},
+        verified_tips={s:[tip-origin for tip in guards[s]] for s in alternatives if s in guards},
         alternate={s: joints - [x0,y0] for s,joints in alternatives.items()},
         measured_pose=measured_pose - np.float32([x0, y0]),
     )
@@ -1179,10 +1849,35 @@ def render_garment(
         collect(diagnostics, garment, composite)
     if output is None:
         return finish("low_coverage")
+    if verify_pose is not None:
+        # History is for checking only. Keep the image, coordinates and
+        # capture time together, even when just one arm needs a retry.
+        arms, images, times = {}, {}, {}
+        for s in (11,12):
+            ids = [s,s+2,s+4]
+            reason = reasons.get(s)
+            if gray is None or min(vis[ids]) < .55 or reason in ("verified_flow","verified_strip"):
+                continue
+            if reason in (None,"verified_current_frame","primary_supported"):
+                arms[s] = alternatives.get(s,pose[ids]).copy()
+                images[s], times[s] = gray, stamp
+            elif s in prior:
+                arms[s] = prior[s]
+                images[s], times[s] = motion.direction_gray[s], motion.direction_stamp[s]
+        motion.direction, motion.direction_gray, motion.direction_stamp = arms, images, times
+        motion.last_gray = gray
+        if runtime_trace is not None and reasons:
+            geometry["direction_reference_age_ms"] = {
+                ("right" if s==12 else "left"):stamp-times[s] if s in times else None
+                for s in reasons}
     if trace_mode:
         from sleeve_trace import preview
 
         rgb = preview(diagnostics, debug_mode.split("-")[1])
+        return finish("RENDERED")
+    if runtime_trace is not None and geometry.get("view") in ("axes","body","left","right"):
+        from geometry_trace import direction_view
+        rgb = direction_view(rgb,output,debug,geometry)
         return finish("RENDERED")
     if runtime_trace is not None and os.getenv("VTON_LAYER_VIEW") == "1":
         # Browser mirrors the entire bitmap. Reverse columns to keep reading order.

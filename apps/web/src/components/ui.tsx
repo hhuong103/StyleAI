@@ -1,5 +1,6 @@
 "use client";
 import { useI18n } from "@/components/locale-provider";
+import { InstallApp } from "./install-app";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -202,6 +203,7 @@ export function Footer() {
             "Phong c\u00E1ch c\u1EE7a b\u1EA1n. Theo c\u00E1ch c\u1EE7a b\u1EA1n.",
           )}
         </p>
+        <InstallApp />
       </div>
     </footer>
   );

@@ -36,7 +36,7 @@ export type RackProduct = {
   availableSizes: string[];
   tryOnEnabled: boolean;
   description: string;
-  source: Product["price_source"] | "GENERATED";
+  source: Product["price_source"] | "GENERATED" | "RETAILER";
 };
 
 export const rackCategories = [

@@ -9,7 +9,7 @@ import articulated
 from web_server import RACK, portable, rack_assets
 
 
-def replay(path, garment_name="cream-blazer"):
+def replay(path, garment_name="cream-blazer", *, verify=False):
     stamps = json.loads(Path(str(path)+".timestamps.json").read_text(encoding="utf8"))
     rows = []
 
@@ -21,6 +21,8 @@ def replay(path, garment_name="cream-blazer"):
         options = vision.PoseLandmarkerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
             running_mode=vision.RunningMode.VIDEO, output_segmentation_masks=True)
+        from web_server import FrameVerifier
+        verifier = FrameVerifier(mp) if verify else None
         video = cv2.VideoCapture(str(path))
         try:
             with vision.PoseLandmarker.create_from_options(options) as tracker:
@@ -34,12 +36,14 @@ def replay(path, garment_name="cream-blazer"):
                     _,row = articulated.render_garment(renderer,tracker,segmenter,mp,
                         garment,bgr,prev,max_side,motion,(garment_name,"D2"),
                         frame_id=fid,capture_ms=prev,torso_guard=True,elbow_retry=True,
-                        confirmed_arm=True,use_person_mask=True,runtime_trace=trace)
+                        confirmed_arm=True,use_person_mask=True,runtime_trace=trace,verify_pose=verifier)
                     rows.append(dict(id=fid,t=prev,status=row["reason"],trace=trace))
                 if video.read()[0]:
                     raise ValueError("Missing timestamps")
         finally:
             video.release()
+            if verifier is not None:
+                verifier.close()
         return {"count":len(rows)}
 
     portable.run_bundle(Path(__file__).parent.resolve(),path,512,run)

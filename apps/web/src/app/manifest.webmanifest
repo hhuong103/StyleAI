@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "STYLE AI",
+  "short_name": "STYLE AI",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#191919",
+  "icons": [
+    { "src": "/style-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/style-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

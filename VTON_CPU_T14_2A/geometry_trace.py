@@ -72,7 +72,10 @@ def layers(g, d, garment, alternatives, output, crop):
     if d.get("continuity"):
         from continuity import pocket
         g["continuity"] = dict(restored=d.get("fabric_restored"), wrist_boundary=d.get("wrist_boundary"), cuff_extension=d.get("cuff_extension"), reused=False, camera_restore=None,
-                               stage_functions={"cuff_extension":"extend_cuff" if "cuff_extension" in d else None,
+                               section_recovery=d.get("section_recovery"),
+                               measured_palm=d.get("measured_palm"),
+                               stage_functions={"section_recovery":"recover_sections" if "section_recovery" in d else None,
+                                    "cuff_extension":"extend_cuff" if "cuff_extension" in d else None,
                                     "warp":"paint_strip","roi":"paint_strip",
                                     "edge":"paint_strip","torso":"paint_strip","owner":"paint_strip",
                                     "body":"dress","semantic":"dress","close":"dress","context":"dress",
@@ -91,6 +94,13 @@ def layers(g, d, garment, alternatives, output, crop):
         g[name] = info
         if d.get("continuity"):
             info["bridge"] = None
+            selected = d.get("selected",{}).get(name)
+            info["used"] = [xy(p+offset) for p in selected] if selected is not None else None
+            info["branch"] = ("rejected" if selected is None else
+                              "wrist_unreliable" if "wrist_unreliable" in info["flags"] else
+                              g.get("direction_check",{}).get(name,"verified_current_frame") if "verified_current_frame" in info["flags"] else
+                              "mirrored_current_frame" if i in alternatives else
+                              "predicted_wrist" if i+4 in g.get("predicted",[]) else "filtered")
         if i in alternatives:
             info["alternate"] = [xy(p) for p in alternatives[i]]
         if not meshes:
@@ -100,6 +110,8 @@ def layers(g, d, garment, alternatives, output, crop):
         trace = d["traces"][name]
         if d.get("continuity"):
             info["depth_promoted"] = trace.get("depth_promoted",0)
+            info["depth_behind_body"] = trace.get("depth_behind_body",0)
+            info["depth_behind_arm"] = trace.get("depth_behind_arm",0)
         own = trace["owner"] == trace["side"]
         info["pixels"]["final"] = int((own & final).sum()) if rendered else 0
         if info["mode"] == "long":
@@ -130,6 +142,10 @@ def axis_profile(g, d, name, index, final, changed, rendered):
     arm = g[name]
     arm["axis"] = result = dict(reason=None, projection=None, lateral_px=None, slices=None)
     points = [g["raw"]["points"][j] for j in (index,index+2,index+4)]
+    if arm.get("branch") in ("verified_current_frame","verified_flow","verified_strip"):
+        # Measure coverage along the selected arm. Keep raw separately for diagnosis.
+        points = [xy + [raw[2]] for xy,raw in zip(arm["used"],points)]
+        result["reference"] = "used"
     if any(None in p for p in points):
         result["reason"] = "missing"
         return
@@ -194,3 +210,42 @@ def axis_profile(g, d, name, index, final, changed, rendered):
             previous = value
         rows.append([changes,int((raw & d["protection"][at]).sum()),int((raw & d["hands"][at]).sum())])
     result["slices"] = rows
+
+
+def direction_view(rgb, output, d, g):
+    """Only for an explicitly requested debug frame. UI mirrors the JPEG once."""
+    import cv2
+    x,y,r,b = d["roi"]
+    view = g["view"]
+    image = rgb.copy()
+    crop = image[y:b,x:r]
+    if view == "axes":
+        crop[:] = output
+    else:
+        if view == "body":
+            mask,texture = d["body"],d["body_only"]
+        else:
+            t = d["traces"].get(view)
+            mask = t["owner"] == t["side"] if t else np.zeros_like(d["body"])
+            texture = d["raw"]
+        keep = mask & ~d["protection"] & d["foreground"]
+        crop[keep] = texture[keep]
+    screen = cv2.flip(image,1)
+    width = screen.shape[1]
+
+    def point(p):
+        return (width-1-round(p[0]),round(p[1]))
+
+    for label,i,text,x0 in (("left",11,"L / screen L",4),("right",12,"R / screen R",width//2)):
+        cv2.putText(screen,text,(x0,16),cv2.FONT_HERSHEY_SIMPLEX,.42,(255,255,255),1,cv2.LINE_AA)
+        raw = [g["raw"]["points"][k] for k in (i,i+2,i+4)]
+        for chain,color,size in ((raw,(255,150,0),3),(g[label]["used"],(0,255,150),1)):
+            if not chain or any(None in p[:2] for p in chain):
+                continue
+            pts = np.int32([point(p) for p in chain])
+            cv2.polylines(screen,[pts],False,color,size)
+            for p in pts:
+                cv2.circle(screen,tuple(p),size+2,color,1)
+        if "cuff" in g[label]:
+            cv2.drawMarker(screen,point(g[label]["cuff"]),(255,0,255),cv2.MARKER_CROSS,15,2)
+    return cv2.flip(screen,1)

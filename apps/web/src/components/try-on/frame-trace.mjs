@@ -115,6 +115,9 @@ export function createFrameTrace({video=null, runId=null, maxEvents=20000, now=(
     }
     const d=details??{};
     const data={id:idOK(id)?id:null};
+    if(typeof d.try_on==="boolean") data.try_on=d.try_on;
+    if(d.branch==="manual_stop" || d.branch==="live_video") data.branch=d.branch;
+    if(step==="display" && d.status==="rendered") data.branch="result_canvas";
     if(step==="receive" || step==="display" || step==="drop" || step==="error") {
       data.status=states.includes(d.status)?d.status:"unknown";
       data.reason=reasons.includes(d.reason)?d.reason:(d.reason?"other":"unknown");
