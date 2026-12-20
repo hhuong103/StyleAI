@@ -45,7 +45,7 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
       await route.fulfill(n===2?{status:204,headers:h}:{contentType:"image/png",headers:h,body:image});
     });
     await page.goto("http://127.0.0.1:"+(process.env.WEB_PORT||3003)+"/try-on?vtonDebug=1");
-    await page.getByRole("button",{name:"Try on Summit Down Puffer"}).click();
+    await page.getByRole("button",{name:/^Try on /i}).click();
     await page.getByRole("button",{name:"Bắt đầu đo"}).click();
     while(count<12){await page.waitForTimeout(100);if(Date.now()-started>50000)throw Error("Trace stalled");}
     await page.getByRole("button",{name:"Đánh dấu lỗi"}).click();

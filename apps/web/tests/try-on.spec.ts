@@ -261,10 +261,9 @@ test("legacy route, reduced motion and collection wraparound", async ({
     ),
   ).toBeLessThanOrEqual(0.00001);
   await page.getByRole("button", { name: "Previous garment" }).click();
-  await expect(selected(page, "Blue Oxford Shirt")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    selected(page, clothing[clothing.length - 1].name),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Next garment" }).click();
   await expect(selected(page, first)).toHaveAttribute("aria-pressed", "true");
 });

@@ -168,7 +168,7 @@ test("Snap pilot reports missing Lens", async ({ page }) => {
   await page.route("**/try-on/snap-config", (route) =>
     route.fulfill({ json: { configured: false } }),
   );
-  await page.goto("/try-on?view=studio");
+  await page.goto("/try-on/studio");
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -214,7 +214,7 @@ test("try-on opens AI with the selected garment without requesting camera or tok
       },
     });
   });
-  await page.goto("/try-on?view=studio");
+  await page.goto("/try-on/studio");
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -285,7 +285,7 @@ test("AI camera denial is recoverable and never starts generation", async ({
       },
     });
   });
-  await page.goto("/try-on?view=studio");
+  await page.goto("/try-on/studio");
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -330,7 +330,7 @@ test("photo AI uploads, generates, compares and downloads", async ({
     }
     return route.fulfill({ json: { data: null } });
   });
-  await page.goto("/try-on?view=studio");
+  await page.goto("/try-on/studio");
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();
@@ -390,7 +390,7 @@ test("free demo is opt-in and imports real image files for comparison", async ({
       body: "<h1>Mock community demo</h1>",
     }),
   );
-  await page.goto("/try-on?view=studio");
+  await page.goto("/try-on/studio");
   await page
     .getByRole("button", { name: "Try On Now: Ivory Cotton Tee" })
     .click();

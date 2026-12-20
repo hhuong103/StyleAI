@@ -162,7 +162,7 @@ const { chromium } = createRequire(require.resolve("../apps/web/package.json"))(
       await tryOn.click();
     } else {
       await p
-        .getByRole("button", { name: "Try on Summit Down Puffer" })
+        .getByRole("button", { name: /^Try on /i })
         .click();
     }
     if (await p.getByText("AI try-on with a cloud GPU").count())
